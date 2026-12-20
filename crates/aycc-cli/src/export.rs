@@ -1,7 +1,7 @@
 use std::io::{self, Write};
 
 use aycc_core::SourceMode;
-use aycc_sources::jeddah::{Day, Forecast};
+use aycc_sources::jeddah::{Day, Forecast, Predictability};
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::Serialize;
 
@@ -19,6 +19,8 @@ struct Report<'a> {
     time_zone: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     captured_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    model_updated_at: Option<String>,
     records: &'a [Day],
 }
 
@@ -37,6 +39,9 @@ pub fn write(forecast: &Forecast, format: Format, mut out: impl Write) -> io::Re
         captured_at: provenance
             .captured_at
             .map(|time| DateTime::<Utc>::from(time).to_rfc3339_opts(SecondsFormat::AutoSi, true)),
+        model_updated_at: forecast
+            .model_updated_at
+            .map(|time| time.to_rfc3339_opts(SecondsFormat::AutoSi, true)),
         records: &forecast.days.records,
     };
     match format {
@@ -55,7 +60,11 @@ impl Report<'_> {
             .records
             .iter()
             .any(|day| day.predictability_percent.is_some());
-        let mut header = vec!["date", "high_c", "low_c", "predictability_icons"];
+        let indicator = match self.records.first().map(|d| d.predictability) {
+            Some(Predictability::Class(_)) => "predictability_class",
+            _ => "predictability_icons",
+        };
+        let mut header = vec!["date", "high_c", "low_c", indicator];
         if percentages {
             header.push("predictability_percent");
         }
@@ -67,6 +76,9 @@ impl Report<'_> {
             "time_zone",
             "captured_at",
         ]);
+        if self.model_updated_at.is_some() {
+            header.push("model_updated_at");
+        }
         writer.write_record(header)?;
 
         let id = self.location_id.to_string();
@@ -74,7 +86,8 @@ impl Report<'_> {
             writer.write_field(day.date.to_string())?;
             writer.write_field(day.high_c.to_string())?;
             writer.write_field(day.low_c.to_string())?;
-            writer.write_field(day.predictability_icons.to_string())?;
+            let (Predictability::Icons(value) | Predictability::Class(value)) = day.predictability;
+            writer.write_field(value.to_string())?;
             if percentages {
                 writer.write_field(
                     day.predictability_percent
@@ -82,14 +95,17 @@ impl Report<'_> {
                         .unwrap_or_default(),
                 )?;
             }
-            writer.write_record([
+            for value in [
                 self.source,
                 self.source_mode,
                 &id,
                 self.location,
                 self.time_zone,
                 self.captured_at.as_deref().unwrap_or_default(),
-            ])?;
+            ] {
+                writer.write_field(value)?;
+            }
+            writer.write_record(self.model_updated_at.iter())?;
         }
         writer.flush()
     }
@@ -99,6 +115,30 @@ impl Report<'_> {
 mod tests {
     use super::*;
     use aycc_sources::jeddah;
+
+    #[test]
+    fn live_outputs_classes_not_unverified_icons() {
+        let mut forecast = jeddah::fixture().unwrap();
+        forecast.days.provenance.source.mode = SourceMode::Live;
+        forecast.model_updated_at = Some("2026-12-19T20:00:00Z".parse().unwrap());
+        for day in &mut forecast.days.records {
+            day.predictability = Predictability::Class(5);
+        }
+        let mut output = Vec::new();
+        write(&forecast, Format::Json, &mut output).unwrap();
+        let report: serde_json::Value = serde_json::from_slice(&output).unwrap();
+        assert_eq!(report["source_mode"], "live");
+        assert_eq!(report["records"][0]["predictability_class"], 5);
+        assert!(report["records"][0].get("predictability_icons").is_none());
+        output.clear();
+        write(&forecast, Format::Csv, &mut output).unwrap();
+        let mut csv = csv::Reader::from_reader(output.as_slice());
+        assert_eq!(csv.headers().unwrap().get(3), Some("predictability_class"));
+        assert_eq!(
+            csv.records().next().unwrap().unwrap().iter().next_back(),
+            Some("2026-12-19T20:00:00Z")
+        );
+    }
 
     #[test]
     fn escaping_and_partial_percentages_round_trip_in_both_formats() {

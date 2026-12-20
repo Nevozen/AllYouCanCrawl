@@ -1,0 +1,7 @@
+# 0004: Keep live basic-day data separate from synthetic icons
+
+The [Forecast API OpenAPI specification](https://my.meteoblue.com/packages/openapi.json) (2.0.0, consulted 2026-12-20) lists `basic-day`, a query API key, and daily `predictability_class` bounds of 0 and 5. The [variable guide](https://docs.meteoblue.com/en/meteo/variables/weather-variables#predictability) describes five classes. Neither verifies a mapping to screenshot symbols. Preserve the provider class and optional percentage. Do not subtract one or round live temperatures without paired evidence.
+
+The caller explicitly selects live mode. Use one GET to `https://my.meteoblue.com/packages/basic-day` with coordinates 21.67, 39.15, elevation 14 m, Asia/Riyadh, Celsius and seven local dates. Require coordinates within 0.001 degrees, the requested height, UTC+03, correct units, aligned arrays and an update no more than 24 hours old and not in the future. Capture time is not model issuance.
+
+Use [ureq](https://crates.io/crates/ureq) (MIT or Apache-2.0) with platform TLS, no proxy or redirects, a three-second connect timeout, ten-second total deadline and 256 KiB body cap (one extra byte detects overflow). Pin the minor version because its resolver interface is unversioned. Only the provider host and public IPv4 addresses on port 443 are accepted. Never propagate underlying URLs, headers, payloads or transport errors. A test-only server exercises the HTTP exchange without DNS or provider credentials.

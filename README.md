@@ -2,7 +2,7 @@
 
 A planned Rust crawler for repeatable, resource-aware extraction from authorized sources. CLI name: `aycc`.
 
-**Status** • `aycc` exports a [synthetic Jeddah airport forecast](docs/JEDDAH.md) as JSON or CSV. This is an offline replay for 2026-12-20 through 2026-12-26, not a current forecast. Live sources are not implemented. No performance results are claimed.
+**Status** • `aycc` exports a [Jeddah airport forecast](docs/JEDDAH.md) as JSON or CSV. The fixture is a synthetic offline replay for 2026-12-20 through 2026-12-26. Live mode is opt-in and requires authorized meteoblue basic-day access.
 
 ## Run the CLI
 
@@ -16,9 +16,11 @@ cargo run --quiet --frozen -- forecast --source fixture --format json
 cargo run --quiet --frozen -- forecast --source fixture --format csv
 ```
 
-Both forecast options are required. Each format identifies the fixture, station, time zone and synthetic capture instant. JSON has a `records` array; CSV includes provenance on each row. See [the export contract](docs/decisions/0003-forecast-export.md).
+Both forecast options are required. JSON has a `records` array; CSV includes provenance on each row. See [the fixture export contract](docs/decisions/0003-forecast-export.md).
 
-`aycc` writes results to stdout and diagnostics to stderr. A usage error (including `--source live`) exits 2 without emitting data. A validation or output error exits 1. A successful command exits 0.
+With an authorized `METEOBLUE_API_KEY` already supplied by your environment, `aycc forecast --source live --format json` makes one request against your quota. Live data reports provider classes, **not** verified icon counts. See [live access and limitations](docs/JEDDAH.md#authorized-live-input). Never pass the key as an argument.
+
+`aycc` writes results to stdout and diagnostics to stderr. A usage error exits 2 without emitting data. Missing authorization, request, validation and output errors exit 1. A successful command exits 0.
 
 ## Getting started
 

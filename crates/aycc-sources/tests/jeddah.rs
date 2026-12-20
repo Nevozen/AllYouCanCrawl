@@ -1,5 +1,5 @@
 use aycc_core::{Error as CoreError, FieldError, Resource, SourceMode};
-use aycc_sources::jeddah::{Error, Forecast, fixture, parse_fixture};
+use aycc_sources::jeddah::{Error, Forecast, Predictability, fixture, parse_fixture};
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 
@@ -34,10 +34,10 @@ fn all_seven_dates_and_twenty_one_values_match_the_independent_oracle() {
     assert_eq!(batch.records.len(), 7);
     let mut expected = ORACLE.lines().skip(1);
     for day in batch.records {
-        let row = format!(
-            "{},{},{},{}",
-            day.date, day.high_c, day.low_c, day.predictability_icons
-        );
+        let Predictability::Icons(icons) = day.predictability else {
+            panic!("expected icons")
+        };
+        let row = format!("{},{},{},{}", day.date, day.high_c, day.low_c, icons);
         assert_eq!(expected.next(), Some(row.as_str()));
         assert_eq!(day.predictability_percent, None);
     }
@@ -55,8 +55,8 @@ fn changed_values_survive_and_zero_icons_do_not_imply_a_percentage() {
     let days = replay(&input, CLOCK).unwrap().days.records;
     assert_eq!(days[0].high_c, 31.375);
     assert_eq!(days[1].low_c, 24.75);
-    let icons: Vec<_> = days.iter().map(|day| day.predictability_icons).collect();
-    assert_eq!(icons, [0, 1, 2, 3, 4, 4, 3]);
+    let icons: Vec<_> = days.iter().map(|day| day.predictability).collect();
+    assert_eq!(icons, [0, 1, 2, 3, 4, 4, 3].map(Predictability::Icons));
     assert_eq!(days[0].predictability_percent, None);
     assert_eq!(days[1].predictability_percent, Some(0.0));
     assert_eq!(days[2].predictability_percent, Some(52.5));

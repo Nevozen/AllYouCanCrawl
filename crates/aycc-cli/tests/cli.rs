@@ -4,6 +4,7 @@ const ORACLE: &str = include_str!("../../../tests/fixtures/jeddah/expected.csv")
 
 fn aycc(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_aycc"))
+        .env_remove("METEOBLUE_API_KEY")
         .args(args)
         .output()
         .expect("run the workspace binary")
@@ -131,7 +132,6 @@ fn forecast_requires_an_explicit_supported_source_and_format_without_fallback() 
     for args in [
         &["forecast", "--format", "json"][..],
         &["forecast", "--source", "fixture"],
-        &["forecast", "--source", "live", "--format", "csv"],
         &["forecast", "--source", "imported", "--format", "json"],
         &["forecast", "--source", "fixture", "--format", "xml"],
         &[
@@ -145,6 +145,20 @@ fn forecast_requires_an_explicit_supported_source_and_format_without_fallback() 
             String::from_utf8(output.stderr)
                 .unwrap()
                 .contains("Usage: aycc forecast")
+        );
+    }
+}
+
+#[test]
+fn live_without_authorization_fails_before_a_request_and_never_replays() {
+    for format in ["json", "csv"] {
+        let output = aycc(&["forecast", "--source", "live", "--format", format]);
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stdout.is_empty());
+        assert!(
+            String::from_utf8(output.stderr)
+                .unwrap()
+                .contains("METEOBLUE_API_KEY")
         );
     }
 }

@@ -1,0 +1,1 @@
+- Added explicit, authorized `--source live` basic-day forecasts with raw provider classes, timeouts and redacted failures.
