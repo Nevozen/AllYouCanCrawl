@@ -11,6 +11,8 @@ use serde_json::{Map, Value};
 use url::Url;
 
 mod html;
+mod selectors;
+pub use selectors::Selection;
 #[cfg(test)]
 mod tests;
 
@@ -19,6 +21,7 @@ pub type Record = Map<String, Value>;
 pub struct Request {
     seed: Url,
     pub max_pages: usize,
+    pub selection: Selection,
     pub max_depth: u32,
     pub max_bytes: u64,
     pub timeout: Duration,
@@ -29,6 +32,7 @@ impl Request {
         Ok(Self {
             seed: target(input)?,
             max_pages: 1,
+            selection: Selection::default(),
             max_depth: 4,
             max_bytes: 4 * 1024 * 1024,
             timeout: Duration::from_secs(30),
@@ -78,6 +82,7 @@ fn public_url(url: &Url) -> String {
 }
 
 fn extract(
+    request: &Request,
     url: &Url,
     media_type: &str,
     body: &[u8],
@@ -85,15 +90,21 @@ fn extract(
     discovery: Option<(&mut Frontier, u32)>,
 ) -> Result<Page, Failure> {
     let raw = std::str::from_utf8(body).map_err(|_| Failure::Invalid("expected UTF-8 text"))?;
-    let record = match media_type {
+    let records = match media_type {
         "text/html" | "application/xhtml+xml" => {
             let doc = html::parse(raw)?;
             if let Some((queue, depth)) = discovery {
                 html::discover(&doc, url, queue, depth)?;
             }
-            html::overview(&doc, url)?
+            if request.selection.is_empty() {
+                vec![html::overview(&doc, url)?]
+            } else {
+                request.selection.records(&doc, url)?
+            }
         }
-        "text/plain" => Record::from_iter([("text".into(), Value::from(raw))]),
+        "text/plain" if request.selection.is_empty() => {
+            vec![Record::from_iter([("text".into(), Value::from(raw))])]
+        }
         _ => return Err(Failure::Invalid("unsupported content type")),
     };
     Ok(Page {
@@ -101,7 +112,7 @@ fn extract(
         captured_at: captured_at.map(Into::into),
         content_type: media_type.into(),
         body_bytes: body.len(),
-        records: vec![record],
+        records,
     })
 }
 
@@ -123,7 +134,7 @@ pub fn replay(request: &Request, media_type: &str, body: &[u8]) -> Result<Report
     if request.max_pages != 1 {
         return Err(error(Failure::Invalid("offline input is a single page")));
     }
-    let page = extract(&request.seed, media_type, body, None, None).map_err(error)?;
+    let page = extract(request, &request.seed, media_type, body, None, None).map_err(error)?;
     if start.elapsed() > request.timeout {
         return Err(error(Failure::Limit(Resource::Duration)));
     }
@@ -147,6 +158,7 @@ fn collect(
         let doc = fetch(&url)?;
         let discovery = (request.max_pages > 1 && doc.follow).then_some((&mut queue, depth));
         pages.push(extract(
+            request,
             &url,
             &doc.media_type,
             &doc.body,
