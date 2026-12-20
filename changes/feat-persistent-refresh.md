@@ -1,0 +1,1 @@
+- Added opt-in `--incremental` revalidation of permitted web snapshots across runs.

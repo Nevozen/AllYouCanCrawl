@@ -13,3 +13,5 @@ Web commands use [clap](https://crates.io/crates/clap), [url](https://crates.io/
 HTML processing uses [parsec-web](https://crates.io/crates/parsec-web) 0.3.1 (Apache-2.0). The example shop is hand-authored.
 
 Optional inline rendering uses the separately installed [Playwright for Python](https://github.com/microsoft/playwright-python) 1.59.0 (Apache-2.0). No browser or Playwright distribution is bundled.
+
+Web snapshots use [rusqlite](https://crates.io/crates/rusqlite) (MIT) with bundled [SQLite](https://www.sqlite.org/copyright.html) (public domain) and [BLAKE3](https://crates.io/crates/blake3) (Apache-2.0 or CC0-1.0).

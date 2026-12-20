@@ -1,6 +1,7 @@
 use super::*;
 
-fn fake(url: &Url, _: Duration) -> Result<Response<Body>, Failure> {
+fn fake(url: &Url, _: Duration, tag: Option<&str>) -> Result<Response<Body>, Failure> {
+    assert!(tag.is_none());
     let (status, body) = match url.path() {
         "/robots.txt" => (
             200,
@@ -89,7 +90,7 @@ fn errors_and_budget_limits_never_produce_a_page() {
 #[test]
 fn unavailable_or_denied_robots_is_not_permission() {
     let (mut job, seed) = session();
-    job.send = |url, _| {
+    job.send = |url, _, _| {
         assert_eq!(url.path(), "/robots.txt");
         Ok(Response::builder()
             .status(403)
@@ -99,18 +100,133 @@ fn unavailable_or_denied_robots_is_not_permission() {
     assert!(matches!(job.get(&seed), Err(Failure::Status(403))));
     assert_eq!(job.usage().requests, 1);
     let (mut job, seed) = session();
-    job.send = |url, time| {
+    job.send = |url, time, tag| {
         if url.path() == "/robots.txt" {
             Ok(Response::builder()
                 .status(404)
                 .body(Body::builder().data(""))
                 .unwrap())
         } else {
-            fake(url, time)
+            fake(url, time, tag)
         }
     };
     assert_eq!(job.get(&seed).unwrap().body, b"public");
     assert_eq!(job.usage().requests, 2);
+}
+
+#[test]
+fn revalidation_requires_robots_an_exact_tag_and_room_for_decoding() {
+    fn conditional(
+        url: &Url,
+        timeout: Duration,
+        tag: Option<&str>,
+    ) -> Result<Response<Body>, Failure> {
+        if url.path() == "/robots.txt" {
+            return fake(url, timeout, tag);
+        }
+        let mut response = Response::builder().header("ETag", "\"v1\"");
+        if let Some(tag) = tag {
+            assert_eq!(tag, "\"v1\"");
+            response = response.status(304).header("X-Robots-Tag", "nofollow");
+        } else {
+            response = response.header("Cache-Control", "public, max-age=0");
+        }
+        Ok(response
+            .body(Body::builder().data(if tag.is_none() { "current" } else { "" }))
+            .unwrap())
+    }
+    let (mut first, seed) = session();
+    first.send = conditional;
+    let prior = first.get(&seed).unwrap();
+    let (mut second, _) = session();
+    second.send = conditional;
+    let cached = second.revalidate(&seed, Some(prior)).unwrap();
+    assert_eq!(second.usage().requests, 2);
+    assert_eq!(first.usage().bytes, second.usage().bytes);
+    assert!(cached.validator.as_ref().unwrap().revalidated);
+    assert_eq!(cached.body, b"current");
+    assert!(!cached.follow);
+    let (mut tight, _) = session();
+    tight.send = conditional;
+    tight.limits.max_bytes = first.usage().bytes - 1;
+    assert!(matches!(
+        tight.revalidate(&seed, Some(cached)),
+        Err(Failure::Limit(Resource::Bytes))
+    ));
+}
+
+#[test]
+fn retention_is_explicit_and_bad_304_responses_are_not_hits() {
+    for (key, value) in [
+        ("cache-control", "PRIVATE"),
+        ("cache-control", "no-store"),
+        ("vary", "Accept"),
+        ("X-Robots-Tag", "noarchive"),
+        ("set-cookie", "test"),
+        ("etag", "\"duplicate\""),
+    ] {
+        let r = Response::builder()
+            .header("Cache-Control", "public")
+            .header("ETag", "\"valid\"")
+            .header(key, value)
+            .body(())
+            .unwrap();
+        assert!(permitted_tag(r.headers(), false).is_none());
+    }
+    for (cc, tag) in [("max-age=0", "\"v1\""), ("public", "W/\"v1\"")] {
+        let r = Response::builder()
+            .header("Cache-Control", cc)
+            .header("ETag", tag)
+            .body(())
+            .unwrap();
+        assert!(permitted_tag(r.headers(), false).is_none());
+    }
+    for path in ["/mismatch", "/nonempty", "/revoked", "/unsolicited"] {
+        let (mut job, seed) = session();
+        job.send = |url, timeout, tag| {
+            if url.path() == "/robots.txt" {
+                return fake(url, timeout, tag);
+            }
+            Ok(Response::builder()
+                .status(304)
+                .header(
+                    "ETag",
+                    if url.path() == "/mismatch" {
+                        "\"v2\""
+                    } else {
+                        "\"v1\""
+                    },
+                )
+                .header(
+                    "Cache-Control",
+                    if url.path() == "/revoked" {
+                        "no-store"
+                    } else {
+                        "public"
+                    },
+                )
+                .body(Body::builder().data(if url.path() == "/nonempty" {
+                    "invalid"
+                } else {
+                    ""
+                }))
+                .unwrap())
+        };
+        let prior = (path != "/unsolicited").then(|| Document {
+            media_type: "text/plain".into(),
+            body: b"never serve".to_vec(),
+            follow: true,
+            validator: Some(Validator {
+                tag: "\"v1\"".into(),
+                captured_at: SystemTime::now(),
+                revalidated: false,
+            }),
+        });
+        assert!(matches!(
+            job.revalidate(&seed.join(path).unwrap(), prior),
+            Err(Failure::Status(304))
+        ));
+    }
 }
 
 #[test]
