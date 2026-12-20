@@ -1,0 +1,1 @@
+- Performance: added opt-in ETag revalidation for permitted, bounded catalog jobs and measured the bandwidth trade-off at four update rates.

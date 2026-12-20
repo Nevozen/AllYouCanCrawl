@@ -12,7 +12,7 @@ Each row is one independently deliverable PR. Mark a row **Done** in its own PR 
 | P05 | `feat/meteoblue-live` | **Done.** Add authorized basic-day input with timeouts and redacted errors. Test with a local mock. Document any pending live comparison. |
 | P06 | `feat/bounded-http` | **Done.** Evaluate Spider in an isolated adapter with a local pagination workload, deduplication, request caps and a second schema. |
 | P07 | `perf/benchmark-baseline` | **Done.** Publish equivalent-workload cold and warm baselines plus a reproducible command and raw metrics. |
-| P08 | `perf/incremental-fetch` | Measure conditional refresh against controlled update rates. Prove changed records remain fresh. |
+| P08 | `perf/incremental-fetch` | **Done.** Measure conditional refresh against controlled update rates. Prove changed records remain fresh. |
 | P09 | `feat/adaptive-execution` | Choose the lowest-cost permitted method that passes schema checks. Report fallback reasons. |
 | P10 | `perf/regression-checks` | Establish variance on stable hardware and add a regression check with reruns and a correctness gate. |
 
