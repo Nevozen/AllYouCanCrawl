@@ -1,8 +1,11 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use aycc_core::{FieldError, Job, Limits, Resource, Source, SourceMode};
-use aycc_engine::{Failure, crawl};
+use aycc_engine::{Allowance, Failure, Response, crawl};
 use aycc_sources::catalog::{Catalog, Item};
+use aycc_store::{Cache, Conditional, Reply};
 use support::{Local, Method};
 
 mod support;
@@ -57,6 +60,128 @@ fn both_transports_validate_the_same_distinct_records_and_fetch_each_page_once()
         assert_eq!(batch.usage.peak_concurrency, 1);
         let (sent, received) = site.traffic();
         assert!(sent > 0 && received > batch.usage.bytes);
+        assert_eq!(site.payload(), batch.usage.bytes);
+    }
+}
+
+#[test]
+fn revalidate_every_page_and_never_serve_stale_records_on_failure() {
+    let version = Arc::new(AtomicUsize::new(0));
+    let origin = Arc::clone(&version);
+    let site = Local::versioned(Method::Minimal, move |page| {
+        let revision = if page == 1 {
+            origin.load(Ordering::Acquire)
+        } else {
+            0
+        };
+        let (status, body) = match revision {
+            0 => pages(page),
+            1 => (
+                200,
+                r#"{"items":[{"id":1,"quantity":11}],"next":[2]}"#.into(),
+            ),
+            2 => (429, "busy".into()),
+            _ => (200, "not JSON".into()),
+        };
+        (status, body, Some(format!("\"{page}-{revision}\"")))
+    })
+    .unwrap();
+    let mut cache = Cache::new(site, 4096);
+    assert_eq!(cache.crawl(job(), 0, 2).unwrap().records[0].quantity, 5);
+    assert!(cache.retained_bytes() > 0);
+    version.store(1, Ordering::Release);
+    let changed = cache.crawl(job(), 0, 2).unwrap();
+    assert_eq!(changed.records[0].quantity, 11);
+    assert_eq!(cache.origin().not_modified(), 2);
+    assert_eq!(cache.crawl(job(), 0, 2).unwrap().records, changed.records);
+    assert_eq!(cache.origin().requests(), 9);
+    assert_eq!(cache.origin().not_modified(), 5);
+    version.store(2, Ordering::Release);
+    assert_eq!(
+        cache.crawl(job(), 0, 2).unwrap_err().reason,
+        Failure::Status(429)
+    );
+    assert_eq!(cache.retained_bytes(), 0);
+    version.store(3, Ordering::Release);
+    assert_eq!(
+        cache.crawl(job(), 0, 2).unwrap_err().reason,
+        Failure::Malformed
+    );
+    assert_eq!(cache.retained_bytes(), 0);
+}
+
+struct Script {
+    expected: Vec<(Option<&'static str>, u16, Option<&'static str>)>,
+}
+
+impl Conditional for Script {
+    fn request(&mut self, _: u32, _: Allowance, condition: Option<&str>) -> Result<Reply, Failure> {
+        let (expected, status, tag) = self.expected.remove(0);
+        assert_eq!(condition, expected);
+        let body = if status == 304 {
+            vec![]
+        } else {
+            pages(2).1.into_bytes()
+        };
+        Ok(Reply {
+            response: Response { status, body },
+            cacheable_etag: tag.map(str::to_owned),
+        })
+    }
+}
+
+#[test]
+fn cache_scope_capacity_and_validator_fail_closed() {
+    let old = Some("\"old\"");
+    let other = Some("\"different\"");
+    let mut cache = Cache::new(
+        Script {
+            expected: vec![
+                (None, 304, old),
+                (None, 200, old),
+                (old, 304, other),
+                (None, 200, Some("W/\"weak\"")),
+                (None, 200, old),
+                (old, 200, None),
+                (None, 200, old),
+                (None, 200, old),
+                (old, 304, old),
+            ],
+        },
+        4096,
+    );
+    assert_eq!(
+        cache.crawl(job(), 2, 0).unwrap_err().reason,
+        Failure::Status(304)
+    );
+    cache.crawl(job(), 2, 0).unwrap();
+    assert_eq!(
+        cache.crawl(job(), 2, 0).unwrap_err().reason,
+        Failure::Status(304)
+    );
+    for _ in 0..4 {
+        cache.crawl(job(), 2, 0).unwrap();
+    }
+    let mut different = job();
+    different.source.id = "different".into();
+    cache.crawl(different, 2, 0).unwrap();
+    let mut small = job();
+    small.source.id = "different".into();
+    small.limits.max_bytes = 1;
+    assert_eq!(
+        cache.crawl(small, 2, 0).unwrap_err().reason,
+        Failure::Limit(Resource::Bytes)
+    );
+    assert!(cache.origin().expected.is_empty());
+    let mut tiny = Cache::new(
+        Script {
+            expected: vec![(None, 200, old); 2],
+        },
+        1,
+    );
+    for _ in 0..2 {
+        tiny.crawl(job(), 2, 0).unwrap();
+        assert_eq!(tiny.retained_bytes(), 0);
     }
 }
 

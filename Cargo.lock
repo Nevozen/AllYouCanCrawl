@@ -118,11 +118,20 @@ version = "0.1.0"
 dependencies = [
  "aycc-core",
  "aycc-engine",
+ "aycc-store",
  "chrono",
  "serde",
  "serde_json",
  "spider",
  "ureq",
+]
+
+[[package]]
+name = "aycc-store"
+version = "0.1.0"
+dependencies = [
+ "aycc-core",
+ "aycc-engine",
 ]
 
 [[package]]

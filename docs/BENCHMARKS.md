@@ -5,6 +5,7 @@ The stretch targets are 100× less elapsed time and 99.9% less CPU time, peak RA
 ## Published runs
 
 - [P07: Minimal HTTP vs. Spider](bench/p07-catalog/README.md) on the same 10,000 loopback pages, cold and warm. Includes the raw measurements and reproduction instructions.
+- [P08: Conditional refresh vs. full fetch](bench/p08-refresh/README.md) at 0%, 1%, 10% and 100% changes. Fewer body bytes did not guarantee fewer HTTP bytes or lower latency.
 
 ## Baselines
 
