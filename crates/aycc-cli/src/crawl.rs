@@ -31,6 +31,9 @@ struct Args {
     /// Required columns: name,price or alias=/nested/value
     #[arg(long, value_delimiter = ',')]
     fields: Vec<String>,
+    /// Request common product or article fields in Indonesian or English
+    #[arg(long, conflicts_with_all = ["fields", "row", "row_xpath", "css", "xpath"])]
+    prompt: Option<String>,
     /// Detect structured rows and report observed types, missing and null counts
     #[arg(long)]
     infer: bool,
@@ -100,7 +103,11 @@ pub fn command() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    request.projection = match web::Projection::new(args.items.as_deref(), &args.fields) {
+    let projection = match &args.prompt {
+        Some(text) => web::Projection::from_prompt(args.items.as_deref(), text),
+        None => web::Projection::new(args.items.as_deref(), &args.fields),
+    };
+    request.projection = match projection {
         Ok(fields) => fields,
         Err(error) => {
             eprintln!("error: {error}");
@@ -125,7 +132,7 @@ pub fn command() -> ExitCode {
         };
     }
     request.max_bytes = args.max_bytes;
-    request.infer = args.infer;
+    request.infer = args.infer || args.prompt.is_some();
     request.max_pages = args.max_pages as usize;
     request.max_depth = args.max_depth;
     request.timeout = Duration::from_secs(args.timeout);

@@ -103,6 +103,42 @@ fn browser_executes_inline_dom_updates_without_subresource_access() {
 }
 
 #[test]
+fn indonesian_and_english_prompts_use_real_fields_and_no_remote_model() {
+    let input = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/web/menu.json"
+    );
+    let run = |prompt: &str| {
+        aycc(&[
+            "https://store.example/",
+            "--input",
+            input,
+            "--prompt",
+            prompt,
+        ])
+    };
+    let local = run("Ambil semua nama produk, harga dan ketersediaan stok");
+    assert!(local.status.success(), "{local:?}");
+    assert_eq!(
+        local.stdout,
+        run("Extract product names, prices and stock").stdout
+    );
+    let report: serde_json::Value = serde_json::from_slice(&local.stdout).unwrap();
+    assert_eq!(
+        report["pages"][0]["records"][0],
+        serde_json::json!({"name":"Kopi Susu","price":18000,"stock":0})
+    );
+    assert_eq!(report["requests"], 0);
+    let unsupported = aycc(&[
+        "https://store.example/",
+        "--prompt",
+        "ambil nama tanpa harga",
+    ]);
+    assert_eq!(unsupported.status.code(), Some(2));
+    assert!(unsupported.stdout.is_empty());
+}
+
+#[test]
 fn nested_json_rows_preserve_zero_and_false() {
     let input = concat!(
         env!("CARGO_MANIFEST_DIR"),

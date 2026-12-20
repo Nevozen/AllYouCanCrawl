@@ -52,6 +52,17 @@ aycc crawl https://store.example/menu/ --input tests/fixtures/web/shop.html --fi
 
 For JSON, a single nested array of objects can be inferred; multiple candidate arrays require `--items`. For HTML, inference recognizes product, `data-record` or article containers, `data-field`, simple `itemprop` names, common class hints and image references. Field names outside the overview also request row detection. This is a heuristic, not a universal page model. Use explicit row and field selectors to override it. Schema reports are limited to 1024 distinct field names.
 
+## Local language requests
+
+```sh
+aycc crawl https://store.example/ --input tests/fixtures/web/menu.json --prompt "Ambil semua nama produk, harga dan ketersediaan stok"
+aycc crawl https://store.example/ --input tests/fixtures/web/shop.html --prompt "Extract product names and prices"
+```
+
+`--prompt` is a small Indonesian/English field grammar, not a general chatbot. It enables inference, requires each requested column and only selects observed values. It recognizes name, price, stock, available, image, URL, title, author, date, description, content, text, language, ID and SKU. `ketersediaan stok` selects the reported stock value; `available` selects a reported availability field, not a conversion from quantity. An exact key takes priority over a unique nested or translated key. No model, account or prompt transmission is needed.
+
+Unknown vocabulary, missing required values and ambiguous nested keys fail. Use `--items` to select a collection, or replace the prompt with explicit fields or selectors. Text from the source never becomes a prompt or changes crawl options.
+
 ## Link discovery
 
 ```sh

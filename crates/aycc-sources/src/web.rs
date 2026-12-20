@@ -13,6 +13,7 @@ use url::Url;
 mod html;
 mod json;
 mod pagination;
+mod prompt;
 mod render;
 mod schema;
 mod selectors;
