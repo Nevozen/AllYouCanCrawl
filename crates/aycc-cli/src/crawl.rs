@@ -1,5 +1,7 @@
 use std::env;
-use std::io::{self, Write};
+use std::fs::File;
+use std::io::{self, Read, Write};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -14,6 +16,9 @@ use clap::{Parser, error::ErrorKind};
 struct Args {
     /// Public HTTPS URL, without credentials
     url: String,
+    /// Read permitted HTML or plain text from a file instead of the network
+    #[arg(long)]
+    input: Option<PathBuf>,
     /// Total body budget, including robots.txt
     #[arg(long, default_value_t = 4_194_304, value_parser = clap::value_parser!(u64).range(1..=67_108_864))]
     max_bytes: u64,
@@ -46,7 +51,25 @@ pub fn command() -> ExitCode {
     };
     request.max_bytes = args.max_bytes;
     request.timeout = Duration::from_secs(args.timeout);
-    match web::crawl(&request) {
+    let result = if let Some(path) = args.input {
+        let mut bytes = Vec::new();
+        let limit = args.max_bytes.min(4 * 1024 * 1024);
+        if File::open(&path)
+            .and_then(|file| file.take(limit + 1).read_to_end(&mut bytes))
+            .is_err()
+        {
+            eprintln!("error: cannot read input file");
+            return ExitCode::FAILURE;
+        }
+        let media_type = match path.extension().and_then(|e| e.to_str()) {
+            Some("txt") => "text/plain",
+            _ => "text/html",
+        };
+        web::replay(&request, media_type, &bytes)
+    } else {
+        web::crawl(&request)
+    };
+    match result {
         Ok(report) => {
             let mut out = io::stdout().lock();
             if serde_json::to_writer(&mut out, &report).is_err()
