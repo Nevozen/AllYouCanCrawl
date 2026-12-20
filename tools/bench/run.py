@@ -142,7 +142,8 @@ def main():
         parser.error("controlled runs require at least five samples and 10000 pages")
     if args.scenario in ("web", "replay") and args.pages != 10_000:
         parser.error("--pages applies only to HTTP jobs")
-    units = {"web": 50_000, "replay": 500_000}.get(args.scenario, args.pages)
+    # At 50k web replays one Windows CPU accounting tick exceeded the 5% noise budget.
+    units = {"web": 200_000, "replay": 500_000}.get(args.scenario, args.pages)
     expected = regression.workloads(args.scenario, units)
     runner = runner_id(args.cpus) if controlled else None
     if args.baseline:
