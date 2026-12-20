@@ -7,3 +7,9 @@ publish.workspace = true
 [dependencies]
 aycc-core.workspace = true
 aycc-engine.workspace = true
+blake3 = "1.8"
+rusqlite.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

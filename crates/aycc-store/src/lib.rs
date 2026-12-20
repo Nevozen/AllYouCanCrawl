@@ -1,9 +1,12 @@
-//! Bounded, memory-only revalidation. No stale-on-error or offline cache hits.
+//! Bounded revalidation. No stale-on-error or offline cache hits.
 
 use std::collections::HashMap;
 
 use aycc_core::{Batch, Job, Resource, Source};
+use aycc_engine::web::strong_tag;
 use aycc_engine::{Allowance, Error, Failure, Paginated, Response, Transport, crawl};
+
+pub mod snapshots;
 
 pub struct Reply {
     pub response: Response,
@@ -86,16 +89,6 @@ impl<T: Conditional> Cache<T> {
         }
         batch
     }
-}
-
-fn strong_tag(tag: &str) -> bool {
-    let bytes = tag.as_bytes();
-    (2..=256).contains(&bytes.len())
-        && bytes[0] == b'"'
-        && bytes[bytes.len() - 1] == b'"'
-        && bytes[1..bytes.len() - 1]
-            .iter()
-            .all(|b| b.is_ascii_graphic() && *b != b'"')
 }
 
 struct Session<'a, T>(&'a mut Cache<T>);

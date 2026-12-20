@@ -1,10 +1,12 @@
 //! Web jobs are independent of the forecast and never read provider credentials.
 
 use std::fmt;
+use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
 use aycc_core::{Limits, Resource, Usage};
 use aycc_engine::web::{Document, Failure, Frontier, Session, target};
+use aycc_store::snapshots::Snapshots;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -34,6 +36,7 @@ pub struct Request {
     pub projection: Projection,
     pub pagination: Pagination,
     pub render: Option<Render>,
+    pub cache_dir: Option<PathBuf>,
     pub infer: bool,
     pub max_depth: u32,
     pub max_bytes: u64,
@@ -49,6 +52,7 @@ impl Request {
             projection: Projection::default(),
             pagination: Pagination::default(),
             render: None,
+            cache_dir: None,
             infer: false,
             max_depth: 4,
             max_bytes: 4 * 1024 * 1024,
@@ -61,6 +65,8 @@ impl Request {
 pub struct Report {
     pub source_mode: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub refresh: Option<Refresh>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub schema: Option<Schema>,
     pub pages: Vec<Page>,
     pub discovery_limited: bool,
@@ -70,9 +76,19 @@ pub struct Report {
 }
 
 #[derive(Debug, Serialize)]
+pub struct Refresh {
+    pub written: usize,
+    pub updated: usize,
+    pub revalidated: usize,
+    pub reused_bytes: u64,
+}
+
+#[derive(Debug, Serialize)]
 pub struct Page {
     pub url: String,
     pub captured_at: Option<DateTime<Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub revalidated_at: Option<DateTime<Utc>>,
     pub content_type: String,
     pub body_bytes: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -160,6 +176,7 @@ fn extract(
     Ok(Page {
         url: public_url(url),
         captured_at: captured_at.map(Into::into),
+        revalidated_at: None,
         content_type: media_type.into(),
         body_bytes: body.len(),
         rendered_bytes: rendered.as_ref().map(String::len),
@@ -185,6 +202,11 @@ pub fn replay(request: &Request, media_type: &str, body: &[u8]) -> Result<Report
     if request.max_pages != 1 || request.pagination.explicit() {
         return Err(error(Failure::Invalid("offline input is a single page")));
     }
+    if request.cache_dir.is_some() {
+        return Err(error(Failure::Invalid(
+            "offline input cannot use a live cache",
+        )));
+    }
     let page =
         extract(request, &request.seed, media_type, body, None, None, start).map_err(error)?;
     let pages = vec![page];
@@ -198,6 +220,7 @@ pub fn replay(request: &Request, media_type: &str, body: &[u8]) -> Result<Report
     }
     Ok(Report {
         source_mode: "imported",
+        refresh: None,
         schema,
         discovery_limited: false,
         pages,
@@ -228,20 +251,32 @@ fn collect(
             return Err(Failure::Disallowed);
         }
         let discovery = (request.max_pages > 1 && doc.follow).then_some((&mut queue, depth));
-        pages.push(extract(
+        let now = SystemTime::now();
+        let captured = doc.validator.as_ref().map_or(now, |v| v.captured_at);
+        let mut page = extract(
             request,
             &url,
             &doc.media_type,
             &doc.body,
-            Some(SystemTime::now()),
+            Some(captured),
             discovery,
             started,
-        )?);
+        )?;
+        if doc.validator.is_some_and(|v| v.revalidated) {
+            page.revalidated_at = Some(now.into());
+        }
+        pages.push(page);
     }
     Ok((pages, queue.limited()))
 }
 
 pub fn crawl(request: &Request) -> Result<Report, Error> {
+    if request.cache_dir.is_some() && request.render.is_some() {
+        return Err(Error {
+            reason: Failure::Invalid("rendering cannot use the snapshot store"),
+            usage: Usage::default(),
+        });
+    }
     let limits = Limits {
         max_requests: (request.max_pages as u64).saturating_add(1),
         max_bytes: request.max_bytes,
@@ -249,11 +284,23 @@ pub fn crawl(request: &Request) -> Result<Report, Error> {
         max_duration: request.timeout,
     };
     let mut session = Session::new(&request.seed, limits);
-    let (pages, discovery_limited) =
-        collect(request, |url| session.get(url)).map_err(|reason| Error {
+    let mut cache = request
+        .cache_dir
+        .as_deref()
+        .map(Snapshots::open)
+        .transpose()
+        .map_err(|reason| Error {
             reason,
             usage: session.usage(),
         })?;
+    let (pages, discovery_limited) = collect(request, |url| match &mut cache {
+        Some(store) => store.refresh(url, |prior| session.revalidate(url, prior)),
+        None => session.get(url),
+    })
+    .map_err(|reason| Error {
+        reason,
+        usage: session.usage(),
+    })?;
     let schema = request
         .infer
         .then(|| Schema::inspect(&pages))
@@ -262,13 +309,26 @@ pub fn crawl(request: &Request) -> Result<Report, Error> {
             reason,
             usage: session.usage(),
         })?;
-    session.remaining().map_err(|reason| Error {
+    let error = |reason| Error {
         reason,
         usage: session.usage(),
-    })?;
+    };
+    session.remaining().map_err(error)?;
+    let refresh = if let Some(store) = cache {
+        Some(Refresh {
+            updated: store.updated,
+            revalidated: store.revalidated,
+            reused_bytes: store.reused_bytes,
+            written: store.commit().map_err(error)?,
+        })
+    } else {
+        None
+    };
+    session.remaining().map_err(error)?;
     let usage = session.usage();
     Ok(Report {
         source_mode: "live",
+        refresh,
         schema,
         pages,
         discovery_limited,

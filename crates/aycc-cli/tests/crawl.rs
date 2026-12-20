@@ -44,6 +44,21 @@ fn crawl_help_and_bad_destinations_need_no_network() {
 }
 
 #[test]
+fn live_cache_is_opt_in_and_not_an_offline_source() {
+    for flags in [
+        &["--input", SHOP, "--incremental"][..],
+        &["--render", "--incremental"],
+        &["--cache-dir", "unused"],
+    ] {
+        let mut args = vec!["https://store.example/"];
+        args.extend(flags);
+        let output = aycc(&args);
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+    }
+}
+
+#[test]
 fn rendering_is_opt_in_and_does_not_expand_the_network_scope() {
     let out = aycc(&[
         "https://store.example/",

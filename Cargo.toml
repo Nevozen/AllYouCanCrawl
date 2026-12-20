@@ -14,7 +14,9 @@ aycc-sources = { path = "crates/aycc-sources" }
 aycc-store = { path = "crates/aycc-store" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 csv = "1"
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+tempfile = "3.27"
 ureq = { version = "~3.6.0", default-features = false, features = ["native-tls-no-default"] }
 url = "2.5"

@@ -5,6 +5,7 @@ fn page(html: &str) -> Document {
         body: html.as_bytes().to_vec(),
         media_type: "text/html".into(),
         follow: true,
+        validator: None,
     }
 }
 
@@ -174,6 +175,7 @@ fn cursor_is_a_single_query_value_and_does_not_leak_into_provenance() {
                 .into_bytes(),
             media_type: "application/json".into(),
             follow: true,
+            validator: None,
         })
     })
     .unwrap();

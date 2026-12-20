@@ -63,6 +63,16 @@ aycc crawl https://store.example/ --input tests/fixtures/web/shop.html --prompt 
 
 Unknown vocabulary, missing required values and ambiguous nested keys fail. Use `--items` to select a collection, or replace the prompt with explicit fields or selectors. Text from the source never becomes a prompt or changes crawl options.
 
+## Conditional refresh
+
+```sh
+aycc crawl https://example.org/ --incremental --cache-dir .aycc/cache
+```
+
+Run again in the same private directory to revalidate eligible pages. Use only when you are allowed to retain the original public response. This opt-in stores full response bodies locally, not just the selected fields. The default directory is `.aycc/cache`. It is not an offline data source and does not apply to `--input`, rendering or forecasts.
+
+The report includes `refresh.written` (new or replaced entries), `updated` (previously cached pages returned as 200), `revalidated` (confirmed 304) and `reused_bytes`. `bytes` includes robots and reused bodies; subtract `reused_bytes` for downloaded body bytes, not wire bytes. `captured_at` remains the original capture time on a hit, with a separate `revalidated_at`. A server that does not explicitly permit retention still works but its page is fetched in full each time. See [snapshot rules](decisions/0008-web-snapshots.md).
+
 ## Link discovery
 
 ```sh

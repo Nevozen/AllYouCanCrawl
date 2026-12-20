@@ -19,6 +19,12 @@ struct Args {
     /// Read permitted HTML, JSON or plain text instead of using the network
     #[arg(long)]
     input: Option<PathBuf>,
+    /// Revalidate permitted public snapshots before reusing their bodies
+    #[arg(long, conflicts_with_all = ["input", "render"])]
+    incremental: bool,
+    /// Dedicated private snapshot directory (default: .aycc/cache)
+    #[arg(long, requires = "incremental")]
+    cache_dir: Option<PathBuf>,
     /// Render one permitted HTML page in sandboxed offline Chromium
     #[arg(long)]
     render: bool,
@@ -132,6 +138,9 @@ pub fn command() -> ExitCode {
         };
     }
     request.max_bytes = args.max_bytes;
+    if args.incremental {
+        request.cache_dir = Some(args.cache_dir.unwrap_or_else(|| ".aycc/cache".into()));
+    }
     request.infer = args.infer || args.prompt.is_some();
     request.max_pages = args.max_pages as usize;
     request.max_depth = args.max_depth;
