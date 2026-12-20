@@ -1,0 +1,20 @@
+{
+  "metadata": {
+    "location_id": 6300018,
+    "name": "Jeddah King Abdul Aziz International Airport",
+    "timezone": "Asia/Riyadh",
+    "captured_at": "2026-12-20T00:00:00+03:00"
+  },
+  "units": {
+    "temperature": "C"
+  },
+  "data_day": {
+    "time": [
+      "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23",
+      "2026-12-24", "2026-12-25", "2026-12-26"
+    ],
+    "temperature_max": [31, 31, 33, 32, 32, 31, 30],
+    "temperature_min": [24, 25, 24, 23, 21, 21, 21],
+    "predictability_class": [5, 5, 5, 5, 5, 5, 4]
+  }
+}

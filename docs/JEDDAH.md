@@ -18,6 +18,14 @@ Use the [meteoblue seven-day view](https://www.meteoblue.com/en/weather/week/jed
 
 Count the bright target-and-arrow symbols below sunshine hours. Grey icons are inactive. Zero active icons is a valid very-low forecast. Missing indicators are unknown and fail a complete extraction. The five labels are very low, low, medium, high and very high. A 4/4 symbol does not imply 100% certainty.
 
+## Offline replay
+
+`aycc_sources::jeddah::fixture()` uses a [hand-authored basic-day example](../tests/fixtures/jeddah/basic-day.json), not the CSV. Its dates and temperatures reflect the screenshot table. The input is synthetic: it is not an API capture. For this fixture only, classes 1 through 5 encode zero through four active icons. There is no reported percentage in the bundled sample.
+
+The synthetic capture instant is 2026-12-20T00:00:00+03:00. The replay clock is fixed at 2026-12-19T21:15:00Z (00:15 in Riyadh), independent of the sample and the machine clock. Neither timestamp claims to be the original screenshot time. `parse_fixture` takes an explicit RFC 3339 reference instant and rejects future captures, captures from an earlier local day and forecasts that do not start on that local day.
+
+After `cargo fetch --locked`, run `cargo test --frozen -p aycc-sources --test jeddah`. The tests compare the normalized days against the unchanged CSV and mutate only the JSON input in memory. See [the fixture decision](decisions/0002-jeddah-replay.md) for the validation boundary.
+
 ## Contract and tests
 
 - Normalize records to date, high_c, low_c and predictability_icons. Include optional predictability_percent only when actually reported. Add source, source mode, location, zone and capture time as metadata where known.

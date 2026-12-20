@@ -1,0 +1,1 @@
+- Added offline replay of seven Jeddah airport forecast days with checks for stale, incomplete and malformed samples.

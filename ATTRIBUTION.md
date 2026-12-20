@@ -1,6 +1,8 @@
 # Attribution
 
-The [reference index](docs/REFERENCES.md) records upstream inspiration. No upstream project code is bundled in this starter. The Jeddah example is a manual transcription of the owner's supplied meteoblue screenshot for testing.
+The [reference index](docs/REFERENCES.md) records upstream inspiration. No code from the reference repositories is bundled here. The [Jeddah oracle](docs/JEDDAH.md) is a manual transcription of the owner's supplied meteoblue screenshot for testing. The provider-shaped JSON is a synthetic example, not a downloaded response.
+
+The source adapter uses [Chrono](https://crates.io/crates/chrono), [Serde](https://crates.io/crates/serde) and [serde_json](https://crates.io/crates/serde_json) as unmodified Cargo dependencies (MIT or Apache-2.0). [Cargo.lock](Cargo.lock) records exact versions, sources and checksums. Review transitive notices with `cargo metadata --frozen --format-version 1` before distribution.
 
 Before importing code, assets or datasets, record the source URL, exact revision, files, license, modifications and notices. Check the license at the chosen revision. Preserve all required notices. Recheck the terms before distributing any provider data.
 
