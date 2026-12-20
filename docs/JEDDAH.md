@@ -1,0 +1,27 @@
+# Acceptance case 001 · Jeddah airport
+
+Use the [meteoblue seven-day view](https://www.meteoblue.com/en/weather/week/jeddah-king-abdul-aziz-international-airport_saudi-arabia_6300018). Location ID 6300018 identifies Jeddah King Abdul Aziz International Airport, approximately 21.67 N, 39.15 E, 14 m. Use Asia/Riyadh, UTC+03. Include the local start date and the following six calendar days.
+
+## Screenshot oracle
+
+[Expected rows](../tests/fixtures/jeddah/expected.csv) are transcribed from the supplied screenshot dated 2026-12-20. Preserve the file as a historical oracle. It is not a live reading or a captured API response. Do not read it as production input or generate both sides of a test from it.
+
+| Local date | High °C | Low °C | Active targets out of 4 |
+| --- | ---: | ---: | ---: |
+| 2026-12-20 | 31 | 24 | 4 |
+| 2026-12-21 | 31 | 25 | 4 |
+| 2026-12-22 | 33 | 24 | 4 |
+| 2026-12-23 | 32 | 23 | 4 |
+| 2026-12-24 | 32 | 21 | 4 |
+| 2026-12-25 | 31 | 21 | 4 |
+| 2026-12-26 | 30 | 21 | 3 |
+
+Count the bright target-and-arrow symbols below sunshine hours. Grey icons are inactive. Zero active icons is a valid very-low forecast. Missing indicators are unknown and fail a complete extraction. The five labels are very low, low, medium, high and very high. A 4/4 symbol does not imply 100% certainty.
+
+## Contract and tests
+
+- Normalize records to date, high_c, low_c and predictability_icons. Include optional predictability_percent only when actually reported. Add source, source mode, location, zone and capture time as metadata where known.
+- For a permitted basic-day response validate metadata, units, dates and array alignment before reading data_day.time, temperature_max, temperature_min and predictability_class. Confirm the provider's 1–5 class scale against a paired authorized response before treating class minus one as verified live equivalence.
+- Preserve raw precision until presentation. Test the rounding rule against a paired sample. Check seven unique consecutive dates, high ≥ low, and integral icons in 0–4. Reject gaps, invalid location, mismatched units, invalid indicators, timeouts and stale live data.
+- Test local midnight, month and year boundaries. Run a mutation case with a changed temperature and changed icon count. Confirm the output changes. Never load cached examples on a live error.
+- Use local fixtures for CI and repeated benchmarks. A live smoke test needs authorized access. Compare against a same-time reference and report differing issuance times. Do not run performance load tests on meteoblue.
