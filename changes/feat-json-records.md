@@ -1,0 +1,1 @@
+- Added JSON response and file extraction with `--items` and typed `--fields` projection.

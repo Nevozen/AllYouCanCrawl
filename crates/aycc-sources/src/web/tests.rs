@@ -29,6 +29,25 @@ fn graph(url: &Url) -> Result<Document, Failure> {
 }
 
 #[test]
+fn json_rows_are_all_required_and_errors_are_redacted() {
+    let mut request = Request::new("https://shop.example/").unwrap();
+    request.projection = Projection::new(Some("/rows"), &["price".into()]).unwrap();
+    for raw in [
+        "payload-marker",
+        "{}",
+        r#"{"rows":[]}"#,
+        r#"{"rows":[{"price":0},1]}"#,
+        r#"{"rows":[{"price":0},{"price":null,"token":"payload-marker"}]}"#,
+    ] {
+        let err = replay(&request, "application/vnd.shop+json", raw.as_bytes()).unwrap_err();
+        assert!(!err.to_string().contains("payload-marker"));
+        assert_eq!(err.usage.requests, 0);
+    }
+    assert!(Projection::new(Some("items"), &[]).is_err());
+    assert!(Projection::new(None, &["x=/price~3".into()]).is_err());
+}
+
+#[test]
 fn link_scope_cycles_order_and_limits() {
     let mut request = Request::new("https://shop.example/").unwrap();
     for (count, depth, expected, limited) in [

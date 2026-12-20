@@ -1,0 +1,8 @@
+{
+  "data": {
+    "items": [
+      {"id": 1, "name": "Kopi Susu", "offer": {"price": 18000}, "stock": 0, "available": false},
+      {"id": 2, "name": "Teh Melati", "offer": {"price": 12000}, "stock": 7, "available": true}
+    ]
+  }
+}

@@ -11,7 +11,9 @@ use serde_json::{Map, Value};
 use url::Url;
 
 mod html;
+mod json;
 mod selectors;
+pub use json::Projection;
 pub use selectors::Selection;
 #[cfg(test)]
 mod tests;
@@ -22,6 +24,7 @@ pub struct Request {
     seed: Url,
     pub max_pages: usize,
     pub selection: Selection,
+    pub projection: Projection,
     pub max_depth: u32,
     pub max_bytes: u64,
     pub timeout: Duration,
@@ -33,6 +36,7 @@ impl Request {
             seed: target(input)?,
             max_pages: 1,
             selection: Selection::default(),
+            projection: Projection::default(),
             max_depth: 4,
             max_bytes: 4 * 1024 * 1024,
             timeout: Duration::from_secs(30),
@@ -90,7 +94,15 @@ fn extract(
     discovery: Option<(&mut Frontier, u32)>,
 ) -> Result<Page, Failure> {
     let raw = std::str::from_utf8(body).map_err(|_| Failure::Invalid("expected UTF-8 text"))?;
+    let is_json = media_type == "application/json" || media_type.ends_with("+json");
+    if request.projection.items.is_some() && !is_json {
+        return Err(Failure::Invalid("JSON items require a JSON response"));
+    }
     let records = match media_type {
+        _ if is_json && request.selection.is_empty() => {
+            let data = serde_json::from_str(raw).map_err(|_| Failure::Invalid("malformed JSON"))?;
+            request.projection.rows(&data)?
+        }
         "text/html" | "application/xhtml+xml" => {
             let doc = html::parse(raw)?;
             if let Some((queue, depth)) = discovery {
@@ -112,7 +124,7 @@ fn extract(
         captured_at: captured_at.map(Into::into),
         content_type: media_type.into(),
         body_bytes: body.len(),
-        records,
+        records: request.projection.project(records)?,
     })
 }
 
