@@ -4,18 +4,22 @@ use std::fmt;
 use std::time::{Duration, Instant, SystemTime};
 
 use aycc_core::{Limits, Resource, Usage};
-use aycc_engine::web::{Failure, Session, target};
+use aycc_engine::web::{Document, Failure, Frontier, Session, target};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use url::Url;
 
 mod html;
+#[cfg(test)]
+mod tests;
 
 pub type Record = Map<String, Value>;
 
 pub struct Request {
     seed: Url,
+    pub max_pages: usize,
+    pub max_depth: u32,
     pub max_bytes: u64,
     pub timeout: Duration,
 }
@@ -24,6 +28,8 @@ impl Request {
     pub fn new(input: &str) -> Result<Self, Failure> {
         Ok(Self {
             seed: target(input)?,
+            max_pages: 1,
+            max_depth: 4,
             max_bytes: 4 * 1024 * 1024,
             timeout: Duration::from_secs(30),
         })
@@ -34,6 +40,7 @@ impl Request {
 pub struct Report {
     pub source_mode: &'static str,
     pub pages: Vec<Page>,
+    pub discovery_limited: bool,
     pub requests: u64,
     pub bytes: u64,
     pub elapsed_ms: Option<u128>,
@@ -75,10 +82,17 @@ fn extract(
     media_type: &str,
     body: &[u8],
     captured_at: Option<SystemTime>,
+    discovery: Option<(&mut Frontier, u32)>,
 ) -> Result<Page, Failure> {
     let raw = std::str::from_utf8(body).map_err(|_| Failure::Invalid("expected UTF-8 text"))?;
     let record = match media_type {
-        "text/html" | "application/xhtml+xml" => html::overview(&html::parse(raw)?, url)?,
+        "text/html" | "application/xhtml+xml" => {
+            let doc = html::parse(raw)?;
+            if let Some((queue, depth)) = discovery {
+                html::discover(&doc, url, queue, depth)?;
+            }
+            html::overview(&doc, url)?
+        }
         "text/plain" => Record::from_iter([("text".into(), Value::from(raw))]),
         _ => return Err(Failure::Invalid("unsupported content type")),
     };
@@ -106,12 +120,16 @@ pub fn replay(request: &Request, media_type: &str, body: &[u8]) -> Result<Report
     if bytes > request.max_bytes.min(4 * 1024 * 1024) {
         return Err(error(Failure::Limit(Resource::Bytes)));
     }
-    let page = extract(&request.seed, media_type, body, None).map_err(error)?;
+    if request.max_pages != 1 {
+        return Err(error(Failure::Invalid("offline input is a single page")));
+    }
+    let page = extract(&request.seed, media_type, body, None, None).map_err(error)?;
     if start.elapsed() > request.timeout {
         return Err(error(Failure::Limit(Resource::Duration)));
     }
     Ok(Report {
         source_mode: "imported",
+        discovery_limited: false,
         pages: vec![page],
         requests: 0,
         bytes,
@@ -119,28 +137,39 @@ pub fn replay(request: &Request, media_type: &str, body: &[u8]) -> Result<Report
     })
 }
 
+fn collect(
+    request: &Request,
+    mut fetch: impl FnMut(&Url) -> Result<Document, Failure>,
+) -> Result<(Vec<Page>, bool), Failure> {
+    let mut queue = Frontier::new(&request.seed, request.max_pages, request.max_depth)?;
+    let mut pages = Vec::new();
+    while let Some((url, depth)) = queue.pop() {
+        let doc = fetch(&url)?;
+        let discovery = (request.max_pages > 1 && doc.follow).then_some((&mut queue, depth));
+        pages.push(extract(
+            &url,
+            &doc.media_type,
+            &doc.body,
+            Some(SystemTime::now()),
+            discovery,
+        )?);
+    }
+    Ok((pages, queue.limited()))
+}
+
 pub fn crawl(request: &Request) -> Result<Report, Error> {
     let limits = Limits {
-        max_requests: 2,
+        max_requests: (request.max_pages as u64).saturating_add(1),
         max_bytes: request.max_bytes,
         max_concurrency: 1,
         max_duration: request.timeout,
     };
     let mut session = Session::new(&request.seed, limits);
-    let doc = session.get(&request.seed).map_err(|reason| Error {
-        reason,
-        usage: session.usage(),
-    })?;
-    let page = extract(
-        &request.seed,
-        &doc.media_type,
-        &doc.body,
-        Some(SystemTime::now()),
-    )
-    .map_err(|reason| Error {
-        reason,
-        usage: session.usage(),
-    })?;
+    let (pages, discovery_limited) =
+        collect(request, |url| session.get(url)).map_err(|reason| Error {
+            reason,
+            usage: session.usage(),
+        })?;
     session.remaining().map_err(|reason| Error {
         reason,
         usage: session.usage(),
@@ -148,7 +177,8 @@ pub fn crawl(request: &Request) -> Result<Report, Error> {
     let usage = session.usage();
     Ok(Report {
         source_mode: "live",
-        pages: vec![page],
+        pages,
+        discovery_limited,
         requests: usage.requests,
         bytes: usage.bytes,
         elapsed_ms: Some(usage.elapsed.as_millis()),

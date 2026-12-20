@@ -16,6 +16,9 @@ use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 use ureq::{Agent, Body};
 use url::Url;
 
+mod frontier;
+pub use frontier::Frontier;
+
 const BOT: &str = "AllYouCanCrawl";
 const ROBOTS_LIMIT: u64 = 512 * 1024;
 
@@ -139,6 +142,13 @@ fn https(url: &Url, timeout: Duration) -> Result<Response<Body>, Failure> {
 pub struct Document {
     pub media_type: String,
     pub body: Vec<u8>,
+    pub follow: bool,
+}
+
+pub fn nofollow(value: &str) -> bool {
+    value
+        .split(|c: char| c == ',' || c == ':' || c.is_ascii_whitespace())
+        .any(|s| s.eq_ignore_ascii_case("nofollow") || s.eq_ignore_ascii_case("none"))
 }
 
 pub struct Session {
@@ -219,6 +229,10 @@ impl Session {
         {
             return Err(Failure::Invalid("unsupported content encoding"));
         }
+        let follow = headers
+            .get_all("x-robots-tag")
+            .iter()
+            .all(|v| v.to_str().is_ok_and(|text| !nofollow(text)));
         let media_type = headers
             .get("content-type")
             .and_then(|v| v.to_str().ok())
@@ -238,7 +252,11 @@ impl Session {
         if body.len() as u64 > available {
             return Err(Failure::Limit(Resource::Bytes));
         }
-        Ok(Document { media_type, body })
+        Ok(Document {
+            media_type,
+            body,
+            follow,
+        })
     }
 
     fn robots(&mut self, url: &Url) -> Result<String, Failure> {

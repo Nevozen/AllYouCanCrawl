@@ -19,6 +19,12 @@ struct Args {
     /// Read permitted HTML or plain text from a file instead of the network
     #[arg(long)]
     input: Option<PathBuf>,
+    /// Follow internal links up to this many pages, including the seed
+    #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=1000))]
+    max_pages: u32,
+    /// Maximum link distance from the seed
+    #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u32).range(0..=1000))]
+    max_depth: u32,
     /// Total body budget, including robots.txt
     #[arg(long, default_value_t = 4_194_304, value_parser = clap::value_parser!(u64).range(1..=67_108_864))]
     max_bytes: u64,
@@ -50,6 +56,8 @@ pub fn command() -> ExitCode {
         }
     };
     request.max_bytes = args.max_bytes;
+    request.max_pages = args.max_pages as usize;
+    request.max_depth = args.max_depth;
     request.timeout = Duration::from_secs(args.timeout);
     let result = if let Some(path) = args.input {
         let mut bytes = Vec::new();

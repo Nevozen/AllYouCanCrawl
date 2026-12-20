@@ -29,6 +29,8 @@ fn crawl_help_and_bad_destinations_need_no_network() {
         &["https://127.0.0.1/"],
         &["https://example.org/", "--max-bytes", "0"],
         &["https://example.org/", "--timeout", "301"],
+        &["https://example.org/", "--max-pages", "0"],
+        &["https://example.org/", "--max-pages", "1001"],
     ] {
         let out = aycc(args);
         assert_eq!(out.status.code(), Some(2));

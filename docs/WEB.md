@@ -5,3 +5,13 @@
 HTML returns a title, description, language, normalized body text, HTTPS image references with alt text and table grids in document order. Missing metadata is null. Query strings are removed from page and image URLs. Plain text returns one `text` field. UTF-8 only. Tables retain cell order, not visual rowspan or colspan expansion. The static parser skips scripts, styles, templates, noscript and explicitly hidden elements. It does not calculate CSS visibility. No response can enable rendering or change the [access policy](decisions/0007-web-access.md).
 
 The 4 MiB per-input limit applies to imported files too. More than 100000 HTML nodes, unsupported media and invalid UTF-8 are errors, not empty successes.
+
+## Link discovery
+
+```sh
+aycc crawl https://example.org/ --max-pages 10 --max-depth 2 --timeout 60
+```
+
+The default is one page. A larger `--max-pages` enables breadth-first discovery for live jobs only. Choose an origin where you have permission to follow links. The page cap includes the seed (1 to 1000); the request cap adds one for robots. All pages share the body and time budgets. The seed is depth 0; default depth is 4.
+
+Resolve links against the document base, drop fragments, keep distinct queries and ignore downloads, off-origin destinations, non-HTTPS schemes and `nofollow` links or pages. Each scheduled URL is checked against robots before fetching. `discovery_limited` indicates that eligible links lay beyond the requested page or depth scope. A transport, robots, HTTP or extraction error fails the job instead of exporting a prefix.
