@@ -39,6 +39,34 @@ fn loopback_jobs_use_the_cli_policy_and_reject_files_and_remote_origins() {
     let response = client.get(format!("{address}/health")).call().unwrap();
     assert_eq!(response.status(), 200);
     assert_eq!(response.headers()["cache-control"], "no-store");
+    let mut home = client.get(format!("{address}/")).call().unwrap();
+    assert_eq!(home.status(), 200);
+    let policy = home.headers()["content-security-policy"].to_str().unwrap();
+    assert!(policy.contains("connect-src 'self'") && policy.contains("frame-ancestors 'none'"));
+    assert!(
+        home.body_mut()
+            .read_to_string()
+            .unwrap()
+            .contains("Crawl workspace")
+    );
+    for (asset, media) in [
+        ("app.css", "text/css"),
+        ("app.mjs", "text/javascript"),
+        ("aycc.mjs", "text/javascript"),
+        ("mark.svg", "image/svg+xml"),
+        ("dm-sans.woff2", "font/woff2"),
+    ] {
+        let response = client.get(format!("{address}/{asset}")).call().unwrap();
+        assert_eq!(response.headers()["content-type"], media);
+    }
+    assert_eq!(
+        client
+            .get(format!("{address}/Cargo.toml"))
+            .call()
+            .unwrap()
+            .status(),
+        404
+    );
     let post = |body: Value, origin: &str| {
         let mut response = client
             .post(format!("{address}/v1/crawl"))

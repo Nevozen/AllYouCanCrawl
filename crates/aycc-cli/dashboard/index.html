@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Crawl workspace - AllYouCanCrawl</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="preload" href="/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+      <symbol id="clock" viewBox="0 0 24 24"><path d="M3 4v5h5M3.4 9A9 9 0 1 1 4 16M12 7v5l3 2"/></symbol>
+      <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h10m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+      <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></symbol>
+      <symbol id="file" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 13h6m-6 4h4"/></symbol>
+      <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
+      <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+      <symbol id="table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M10 9v11"/></symbol>
+      <symbol id="json" viewBox="0 0 24 24"><path d="M9 3H7Q5 3 5 5v4q0 3-3 3 3 0 3 3v4q0 2 2 2h2m6-18h2q2 0 2 2v4q0 3 3 3-3 0-3 3v4q0 2-2 2h-2"/></symbol>
+      <symbol id="tree" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4m-7 4v-4h14v4"/></symbol>
+      <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+      <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M6 4q0-2 2-1l13 8q2 1 0 2L8 21q-2 1-2-1z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6"/></symbol>
+    </defs>
+  </svg>
+  <header class="mast">
+    <div class="wrap">
+      <div class="brand"><img src="/mark.svg" alt="" width="36" height="36">AllYouCanCrawl</div>
+      <div class="actions">
+        <span id="engine" role="status">Connecting</span>
+        <button id="guide" class="button"><svg><use href="#book"/></svg>API guide</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="heading">
+      <h1>Crawl workspace</h1>
+      <button class="button" id="history"><svg><use href="#clock"/></svg>History<span id="run-count" hidden></span></button>
+    </div>
+    <div class="layout">
+      <div class="setup">
+        <form class="panel" id="job">
+          <fieldset id="settings" disabled>
+            <div class="bar">
+              <h2><svg><use href="#sliders"/></svg>Configuration</h2>
+              <button type="reset" class="reset">Reset</button>
+            </div>
+            <div class="inputs">
+              <div>
+                <span class="label" id="source-title">Source</span>
+                <div class="modes" role="group" aria-labelledby="source-title">
+                  <button type="button" data-source="live" aria-pressed="false"><svg><use href="#globe"/></svg>URL</button>
+                  <button type="button" data-source="file" aria-pressed="false"><svg><use href="#file"/></svg>File</button>
+                  <button type="button" data-source="sample" aria-pressed="true"><svg><use href="#box"/></svg>Example</button>
+                </div>
+                <div id="sample">
+                  <svg viewBox="0 0 60 50" aria-hidden="true">
+                    <g stroke="#793e25" stroke-linecap="round" stroke-width="2.1">
+                      <path d="M44 19c24-8 12 18-4 13" fill="none"/>
+                      <path d="M7 41q21 9 42 0" fill="#fff"/>
+                      <path d="M11 16c0 34 33 34 34 0" fill="#ff865b"/>
+                      <ellipse cx="28" cy="16" rx="17" ry="4.5" fill="#fffbef"/>
+                      <ellipse cx="28" cy="17" rx="11" ry="2.1" fill="#793e25" stroke="none"/>
+                      <path d="M23 9c-5-4 1-4-1-7m9 7c-3-3 3-5 0-8" fill="none"/>
+                    </g>
+                  </svg>
+                  <div><strong>Coffee shop menu</strong><small>Local example &middot; JSON</small></div>
+                </div>
+                <div id="upload" hidden>
+                  <label for="file-input">HTML, JSON or text file</label>
+                  <input id="file-input" type="file" accept=".json,.html,.htm,.txt">
+                </div>
+                <div id="address" hidden>
+                  <label id="url-label" for="url">Target URL</label>
+                  <input id="url" type="url" placeholder="https://example.org/" maxlength="4096" autocomplete="off" spellcheck="false">
+                  <p id="url-hint" class="hint"></p>
+                </div>
+              </div>
+              <div>
+                <label for="method">Extraction</label>
+                <select id="method">
+                  <option value="auto">Auto-detect</option>
+                  <option value="fields">Field names</option>
+                  <option value="prompt">Language prompt</option>
+                  <option value="css">CSS selectors</option>
+                  <option value="xpath">XPath selectors</option>
+                  <option value="overview">Page overview</option>
+                </select>
+                <p id="hint" class="hint"></p>
+                <div id="row-control" hidden>
+                  <label for="row">Row selector <span>optional</span></label>
+                  <input id="row" autocomplete="off" spellcheck="false">
+                </div>
+                <div id="query-control" hidden>
+                  <label for="query" id="query-label">Fields</label>
+                  <textarea id="query" rows="2" maxlength="2048" spellcheck="false"></textarea>
+                </div>
+              </div>
+              <div class="numbers">
+                <label>Max pages<input id="max-pages" type="number" required min="1" max="1000" value="1"></label>
+                <label>Timeout <span>sec</span><input id="timeout" type="number" required min="1" max="300" value="30"></label>
+              </div>
+              <details id="advanced">
+                <summary><svg><use href="#arrow"/></svg>Advanced settings</summary>
+                <div class="numbers">
+                  <label>Link depth<input id="max-depth" type="number" required min="0" max="1000" value="4"></label>
+                  <label>Body limit <span>MiB</span><input id="max-mib" type="number" required min="1" max="64" value="4"></label>
+                </div>
+                <label for="items">JSON items path <span>optional</span></label>
+                <input id="items" placeholder="/data/items" maxlength="512" autocomplete="off">
+              </details>
+              <button id="run" type="submit">
+                <svg><use href="#play"/></svg><span>Run crawl</span><kbd>Ctrl &#8629;</kbd>
+              </button>
+            </div>
+          </fieldset>
+        </form>
+        <p class="note"><svg><use href="#shield"/></svg>Live crawls respect robots.txt and your limits.</p>
+      </div>
+      <section class="panel result" id="results" aria-label="Crawl results" aria-busy="true">
+        <div class="summary">
+          <svg id="mesh" viewBox="0 0 320 185" aria-hidden="true"></svg>
+          <div class="result-head">
+            <div>
+              <div class="eyebrow"><span id="state" role="status">Loading</span><span id="mode"></span></div>
+              <h2 id="origin">Crawl results</h2>
+            </div>
+            <button id="download" class="button" aria-label="Download JSON" disabled>
+              <svg><use href="#download-icon"/></svg><span>Download JSON</span>
+            </button>
+          </div>
+          <dl>
+            <div><dt>Records</dt><dd id="records">-</dd></div>
+            <div><dt>Pages</dt><dd id="pages">-</dd></div>
+            <div><dt>Requests</dt><dd id="requests">-</dd></div>
+            <div><dt>Body size</dt><dd id="size">-</dd></div>
+          </dl>
+        </div>
+        <p id="limit" hidden>Discovery reached your page or depth limit. Some links remain outside this run.</p>
+        <div id="message" role="alert" hidden></div>
+        <div id="views" hidden>
+          <div class="tools">
+            <div class="switch" role="group" aria-label="View results">
+              <button data-view="table" aria-pressed="true"><svg><use href="#table"/></svg>Table</button>
+              <button data-view="schema" aria-pressed="false"><svg><use href="#tree"/></svg>Schema</button>
+              <button data-view="json" aria-pressed="false"><svg><use href="#json"/></svg>JSON</button>
+            </div>
+            <label id="filter"><svg><use href="#search"/></svg><input type="search" aria-label="Search records" placeholder="Search records"></label>
+          </div>
+          <div class="scroll" id="content" tabindex="0" aria-label="Result data"></div>
+          <div class="foot">
+            <span id="count" aria-live="polite"></span>
+            <div id="pager">
+              <button id="prev" class="button" aria-label="Previous rows"><svg><use href="#arrow"/></svg></button>
+              <button id="next" class="button" aria-label="Next rows"><svg><use href="#arrow"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="detail" aria-labelledby="dialog-title">
+    <div class="bar">
+      <h2 id="dialog-title"></h2>
+      <button class="button" id="close" aria-label="Close"><svg><use href="#cross"/></svg></button>
+    </div>
+    <div id="dialog-content"></div>
+  </dialog>
+  <noscript>Enable JavaScript to run the local dashboard, or use the aycc CLI.</noscript>
+</body>
+</html>
