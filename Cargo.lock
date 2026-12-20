@@ -130,6 +130,7 @@ dependencies = [
  "aycc-engine",
  "aycc-store",
  "chrono",
+ "parsec-web",
  "serde",
  "serde_json",
  "spider",
@@ -1142,6 +1143,25 @@ dependencies = [
  "libc",
  "pkg-config",
  "vcpkg",
+]
+
+[[package]]
+name = "parsec-web"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "422a26fe1efabccbded367e8e0a4d322b15991e03094f67a71f0fe579fecd94e"
+dependencies = [
+ "parsec-web-core",
+]
+
+[[package]]
+name = "parsec-web-core"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "02b6df567ae8ad42778f00eecd2795921bf46b87e522ac8a428652ce83189332"
+dependencies = [
+ "memchr",
+ "url",
 ]
 
 [[package]]

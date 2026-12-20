@@ -25,7 +25,15 @@ For a public HTTPS page you have permission to access, replace the example URL:
 cargo run --quiet --frozen -- crawl https://example.org/ --max-bytes 4194304 --timeout 30
 ```
 
-The JSON report includes source mode, per-page URL without query or fragment, capture time, media type, body size and total usage. The initial URL probe returns page metadata, not a raw response dump. The [web access policy](docs/decisions/0007-web-access.md) applies before fetching a page. A denied request or exhausted budget exits nonzero with diagnostics on stderr, not partial results. Never put credentials in URLs.
+The JSON report includes source mode, per-page URL without query or fragment, capture time, media type, body size and total usage. The [web access policy](docs/decisions/0007-web-access.md) applies before fetching a page. A denied request or exhausted budget exits nonzero with diagnostics on stderr, not partial results. Never put credentials in URLs.
+
+Try an offline example first:
+
+```sh
+cargo run --quiet --frozen -- crawl https://store.example/menu/ --input tests/fixtures/web/shop.html
+```
+
+`--input` uses the URL only as context for relative references. Imported files have no invented timestamp, no network requests and deterministic JSON. Use UTF-8 HTML or a `.txt` file. See [web record formats](docs/WEB.md).
 
 ## Forecasts
 

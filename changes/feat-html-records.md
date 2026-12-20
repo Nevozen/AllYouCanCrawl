@@ -1,0 +1,1 @@
+- Added static HTML and text records and deterministic offline `crawl --input` replay.

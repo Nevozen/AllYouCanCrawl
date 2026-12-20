@@ -16,7 +16,7 @@ Each row is one independently deliverable PR. Mark a row **Done** in its own PR 
 | P09 | `feat/adaptive-execution` | **Done.** Choose the lowest-cost permitted method that passes schema checks. Report fallback reasons. |
 | P10 | `perf/regression-checks` | **Done.** Establish variance on stable hardware and add a regression check with reruns and a correctness gate. |
 | P11 | `feat/url-input` | **Done.** Accept one public HTTPS seed, check robots and enforce request, body and time limits. |
-| P12 | `feat/html-records` | Extract text, tables, images and metadata from static HTML; replay local input offline. |
+| P12 | `feat/html-records` | **Done.** Extract text, tables, images and metadata from static HTML; replay local input offline. |
 | P13 | `feat/link-discovery` | Traverse bounded same-origin links once in deterministic order. |
 | P14 | `feat/selectors` | Select rows and fields with CSS and XPath without writing Rust. |
 | P15 | `feat/json-records` | Extract records from documented JSON responses. |

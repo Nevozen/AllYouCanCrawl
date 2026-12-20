@@ -9,3 +9,5 @@ Before importing code, assets or datasets, record the source URL, exact revision
 The owner has not selected an outbound license. Do not imply this starter grants an open-source license or choose one silently. Review licensing before public distribution.
 
 Web commands use [clap](https://crates.io/crates/clap), [url](https://crates.io/crates/url) and [ureq](https://crates.io/crates/ureq) (MIT or Apache-2.0) and [robotstxt](https://crates.io/crates/robotstxt) (Apache-2.0) via Cargo.
+
+HTML processing uses [parsec-web](https://crates.io/crates/parsec-web) 0.3.1 (Apache-2.0). The example shop is hand-authored.
