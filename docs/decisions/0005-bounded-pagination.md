@@ -1,0 +1,9 @@
+# 0005: Keep scheduling and validation independent of Spider
+
+Run `cargo test --frozen -p aycc-sources --test pagination` after fetching locked dependencies. The test-only loopback server controls the entire catalog. Nothing in a response can select a host or path: only numeric page identifiers enter the breadth-first queue. No redirects, proxies or retries. A 429, malformed page, disconnect or exhausted budget fails the whole job with usage, not a successful prefix.
+
+The engine runs one request at a time, bounds the frontier by the request cap and counts body bytes before decoding. It visits a page at most once, collapses identical inventory rows, rejects conflicting quantities and returns key-sorted records. Both adapters fetched exactly three distinct pages and returned the same three records, including zero stock; a two-request cap stopped both at two. The `Catalog` schema is independent of weather.
+
+Evaluate [Spider 2.37.27](https://github.com/spider-rs/spider/tree/90314cce6fa242401e615414d3e305f7a0df16c2) (MIT) as a dev dependency with defaults off. We use `Page::new_page` on a current-thread runtime, not Spider's scheduler, browser or discovery policy. The minimal adapter streams at most the remaining allowance plus one overflow byte. Spider buffers a page before the engine can check its size, so the test server caps pages at 64 KiB. Do not promote this adapter for untrusted sources. Both paths include setup and body copying where applicable; no speed claim follows from these tests.
+
+Version choice: 2.54.10 pulls in a build-time Chrome version lookup via `spider_fingerprint/dynamic-versions` even without default features. 2.37.130 did not compile on Windows with its resolved client dependencies. The pinned release avoids that dependency and works offline. Recheck these constraints before upgrading.

@@ -27,3 +27,7 @@ Start with CLI and fixtures. Evaluate Spider as a library against a minimal HTTP
 ## Typed records
 
 `aycc-core` validates a bounded batch with `Job { source, schema, limits }`. Adapters supply the input rows, the original capture time if known and a usage snapshot. See [the typed batch decision](docs/decisions/0001-typed-batches.md) and [a complete inventory example](crates/aycc-core/tests/records.rs).
+
+## Paginated jobs
+
+`aycc_engine::crawl` accepts a `Job`, a preauthorized `Transport`, a first page number and a depth cap. See [the catalog tests](crates/aycc-sources/tests/pagination.rs) and [the Spider evaluation](docs/decisions/0005-bounded-pagination.md). Network transports for this experiment are confined to the test harness; the CLI accepts no arbitrary destinations.
