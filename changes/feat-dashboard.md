@@ -1,0 +1,1 @@
+- Added a local dashboard for configuring crawls, inspecting schemas and records, and downloading JSON.

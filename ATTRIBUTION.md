@@ -17,3 +17,5 @@ Optional inline rendering uses the separately installed [Playwright for Python](
 Web snapshots use [rusqlite](https://crates.io/crates/rusqlite) (MIT) with bundled [SQLite](https://www.sqlite.org/copyright.html) (public domain) and [BLAKE3](https://crates.io/crates/blake3) (Apache-2.0 or CC0-1.0).
 
 The local HTTP service uses [Axum](https://crates.io/crates/axum) and [Tokio](https://crates.io/crates/tokio) (MIT). The two SDKs use their language runtimes only.
+
+The dashboard bundles the unmodified DM Sans Latin variable weight webfont from [Fontsource DM Sans 5.3.1](https://www.npmjs.com/package/@fontsource-variable/dm-sans/v/5.3.1), copyright The DM Sans Project Authors. See the [SIL Open Font License 1.1](crates/aycc-cli/dashboard/OFL.txt), also available at `/OFL.txt` on the local service. Icons, illustration and example records are original.

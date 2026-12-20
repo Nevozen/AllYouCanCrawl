@@ -2,7 +2,7 @@
 
 A Rust crawler for repeatable, resource-aware extraction from authorized sources. CLI name: `aycc`.
 
-**Status** • `aycc` exports a [Jeddah airport forecast](docs/JEDDAH.md) as JSON or CSV. The fixture is a synthetic offline replay for 2026-12-20 through 2026-12-26. Live mode is opt-in and requires authorized meteoblue basic-day access.
+**Status** • Use the CLI, [local dashboard and API](docs/API.md) or SDKs to extract structured records from permitted web pages, JSON or local files. The separate [Jeddah forecast](docs/JEDDAH.md) replays a synthetic seven-day fixture or uses authorized meteoblue basic-day access.
 
 ## Run the CLI
 
@@ -42,13 +42,13 @@ cargo run --quiet --frozen -- crawl https://store.example/ --input tests/fixture
 
 Use `--format json|csv|jsonl|markdown|sqlite` and `--output FILE` to [export web records](docs/decisions/0009-web-exports.md) to a new file. SQLite requires a file.
 
-## Local API
+## Dashboard and API
 
 ```sh
 cargo run --quiet --frozen -- serve --offline
 ```
 
-Send inline jobs to `http://127.0.0.1:8787/v1/crawl`. Omit `--offline` to allow authorized live jobs on a trusted machine. See [the REST API and Python and JavaScript SDKs](docs/API.md).
+Open `http://127.0.0.1:8787/` to inspect the example, run a file, filter records and download JSON. Omit `--offline` to allow authorized live URL jobs on a trusted machine. See [the dashboard, REST API and Python and JavaScript SDKs](docs/API.md).
 
 ## Forecasts
 

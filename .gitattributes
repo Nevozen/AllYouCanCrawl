@@ -9,4 +9,8 @@
 *.toml text eol=lf
 *.html text eol=lf
 *.mjs text eol=lf
+*.css text eol=lf
+*.svg text eol=lf
+*.woff2 binary
+OFL.txt text eol=lf
 Cargo.lock text eol=lf

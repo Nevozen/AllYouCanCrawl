@@ -19,10 +19,13 @@ use tokio::sync::Semaphore;
 
 use crate::crawl::Job;
 
+#[path = "../dashboard/routes.rs"]
+mod dashboard;
+
 #[derive(Parser)]
 #[command(
     bin_name = "aycc serve",
-    about = "Serve the AYCC API on IPv4 loopback only"
+    about = "Serve the AYCC dashboard and API on IPv4 loopback only"
 )]
 struct Args {
     /// Local port; use 0 for an automatically assigned port
@@ -121,7 +124,7 @@ async fn serve(args: Args) -> io::Result<()> {
         offline: args.offline,
         slot: Arc::new(Semaphore::new(1)),
     };
-    let router = Router::new()
+    let router = dashboard::routes()
         .route("/health", get(health))
         .route("/v1/crawl", post(crawl))
         .layer(DefaultBodyLimit::max(5 * 1024 * 1024))
