@@ -1,0 +1,1 @@
+- Changed repository checks to reject missing foundation files, empty test discovery and incomplete pull request descriptions.

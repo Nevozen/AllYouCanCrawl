@@ -2,7 +2,7 @@
 
 A planned Rust crawler for repeatable, resource-aware extraction from authorized sources. CLI name: `aycc`.
 
-**Status** • This starter contains project instructions, GitHub delivery tooling and a reference dataset. The Rust workspace and live connector are roadmap items. No performance results are claimed.
+**Status** • The project foundation includes contributor guidance, GitHub delivery tooling and a historical reference dataset. The Rust workspace and live connector are roadmap items. No performance results are claimed.
 
 ## Getting started
 
@@ -20,4 +20,4 @@ Run the local checks from the repository root with Python 3.10+.
 python tools/dev/verify.py
 ```
 
-The Python helpers manage repository tasks only. Rust checks activate when the root Cargo.toml lands. No live weather API key is needed for CI.
+This checks the required files, local documentation links, historical oracle and delivery tests. It needs no GitHub login or live weather API key. The same command runs in the `aycc-verify` job on pull requests to main, pushes to main and merge groups. Rust checks activate when the root Cargo.toml lands.

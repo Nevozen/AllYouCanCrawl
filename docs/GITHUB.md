@@ -14,6 +14,8 @@ Codex starts a branch, implements the task, reviews and stages explicit paths an
 
 The helper runs from the root, uses the authenticated account's own same-repo PR and waits up to 30 minutes. It never grants approval, uses --admin, deletes branches or pushes main. It refreshes local main by fast-forward after verifying the merge SHA on origin/main. An active session is needed. A stopped session can resume. Custom merge queues may require a repository-specific integration. If GitHub queues the commit, wait for the queue and verify the final SHA.
 
+`start` creates a local `.aycc/pr.md` from the PR template and archives any previous body in the same ignored directory. Fill all four sections, then include the `Verified:` and `Not verified:` lines. The helper rejects placeholders, empty sections and missing evidence before it commits.
+
 ## Example
 
 ```sh

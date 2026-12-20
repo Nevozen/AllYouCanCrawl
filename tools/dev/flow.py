@@ -74,8 +74,11 @@ def pr_ready(info, branch, sha, login):
 
 
 def validate_body(body):
-    for part in ["## Summary", "## Scope", "## Evidence", "## Risks and rollback"]:
-        require(part in body, f"Missing {part}")
+    content = re.sub(r"^(?:Verified|Not verified):.*$", "", body, flags=re.M)
+    sections = re.split(r"^## (.+)$", content, flags=re.M)
+    fields = dict(zip(sections[1::2], sections[2::2]))
+    for part in ("Summary", "Scope", "Evidence", "Risks and rollback"):
+        require(fields.get(part, "").strip(), f"Missing or empty ## {part}")
     for tag in ("Verified", "Not verified"):
         require(re.search(r"^" + tag + r":[ \t]*\S.+$", body, re.M), f"Missing {tag} evidence")
     require(not re.search(r"<[^>\n]+>", body), "Fill the PR template before publishing.")

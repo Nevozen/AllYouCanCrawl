@@ -1,10 +1,10 @@
 # Roadmap
 
-Each row is one independently deliverable PR. Mark a row complete in its own PR only when the acceptance test passes. Keep IDs stable. Later work starts from updated main. No implementation row has been completed by this starter.
+Each row is one independently deliverable PR. Mark a row **Done** in its own PR only when the acceptance test passes. Keep IDs stable. Later work starts from updated main.
 
 | ID | Branch | Acceptance |
 | --- | --- | --- |
-| P00 | `chore/project-foundation` | Install these documents, CI and workflow helpers. Demonstrate a passing project check. |
+| P00 | `chore/project-foundation` | **Done.** Install these documents, CI and workflow helpers. Demonstrate a passing project check. |
 | P01 | `chore/rust-workspace` | Add root Cargo workspace, lockfile, aycc-core and aycc-cli. Verify help, version, invalid input and offline CI. |
 | P02 | `feat/typed-records` | Define generic source, schema, provenance, limits and errors. Test valid and missing fields without provider imports. |
 | P03 | `feat/jeddah-fixture` | Build an independent provider-shaped input fixture and adapter. Match the checked-in 7 dates and 21 values. Reject malformed and stale samples. |

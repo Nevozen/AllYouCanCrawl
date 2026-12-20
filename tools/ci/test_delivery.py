@@ -61,5 +61,14 @@ class Delivery(unittest.TestCase):
         with self.assertRaises(SystemExit):
             flow.validate_body((flow.ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf8"))
 
+    def test_each_section_needs_content_besides_the_verification_lines(self):
+        sections = ("Summary", "Scope", "Evidence", "Risks and rollback")
+        body = "".join(f"## {name}\nDetails for {name}\n" for name in sections)
+        body += "Verified: local checks passed\nNot verified: hosted checks pending\n"
+        flow.validate_body(body)
+        for name in sections:
+            with self.subTest(name=name), self.assertRaises(SystemExit):
+                flow.validate_body(body.replace(f"Details for {name}", "   "))
+
     def test_merged(self):
         self.assertEqual(self.gate({**snapshot(), "state": "MERGED"}), "merged")
