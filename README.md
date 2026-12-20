@@ -2,7 +2,7 @@
 
 A planned Rust crawler for repeatable, resource-aware extraction from authorized sources. CLI name: `aycc`.
 
-**Status** • The Rust workspace includes `aycc-core` and the `aycc` command. Help and version are available; extraction and live sources are not implemented yet. No performance results are claimed.
+**Status** • `aycc-core` validates typed records and `aycc-sources` replays a [synthetic Jeddah forecast](docs/JEDDAH.md) offline. The `aycc` command supports help and version. Live sources are not implemented. No performance results are claimed.
 
 ## Run the CLI
 
