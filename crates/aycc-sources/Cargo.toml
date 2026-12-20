@@ -6,7 +6,11 @@ publish.workspace = true
 
 [dependencies]
 aycc-core.workspace = true
+aycc-engine.workspace = true
 chrono = { workspace = true, features = ["serde"] }
 serde.workspace = true
 serde_json.workspace = true
 ureq.workspace = true
+
+[dev-dependencies]
+spider = { version = "=2.37.27", default-features = false }

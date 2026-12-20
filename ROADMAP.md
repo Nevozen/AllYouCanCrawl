@@ -10,7 +10,7 @@ Each row is one independently deliverable PR. Mark a row **Done** in its own PR 
 | P03 | `feat/jeddah-fixture` | **Done.** Build an independent provider-shaped input fixture and adapter. Match the checked-in 7 dates and 21 values. Reject malformed and stale samples. |
 | P04 | `feat/forecast-export` | **Done.** Expose the fixture through CLI, JSON and CSV, with explicit source mode and deterministic tests. |
 | P05 | `feat/meteoblue-live` | **Done.** Add authorized basic-day input with timeouts and redacted errors. Test with a local mock. Document any pending live comparison. |
-| P06 | `feat/bounded-http` | Evaluate Spider in an isolated adapter with a local pagination workload, deduplication, request caps and a second schema. |
+| P06 | `feat/bounded-http` | **Done.** Evaluate Spider in an isolated adapter with a local pagination workload, deduplication, request caps and a second schema. |
 | P07 | `perf/benchmark-baseline` | Publish equivalent-workload cold and warm baselines plus a reproducible command and raw metrics. |
 | P08 | `perf/incremental-fetch` | Measure conditional refresh against controlled update rates. Prove changed records remain fresh. |
 | P09 | `feat/adaptive-execution` | Choose the lowest-cost permitted method that passes schema checks. Report fallback reasons. |

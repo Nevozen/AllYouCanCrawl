@@ -1,0 +1,1 @@
+- Added bounded, deduplicated pagination for typed jobs and an offline inventory example using two HTTP adapters.
