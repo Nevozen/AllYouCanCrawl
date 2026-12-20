@@ -13,6 +13,7 @@ serde_json.workspace = true
 ureq.workspace = true
 
 [dev-dependencies]
+aycc-store.workspace = true
 spider = { version = "=2.37.27", default-features = false }
 
 [[bench]]

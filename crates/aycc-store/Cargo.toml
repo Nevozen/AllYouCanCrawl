@@ -1,0 +1,9 @@
+[package]
+name = "aycc-store"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+aycc-core.workspace = true
+aycc-engine.workspace = true

@@ -26,16 +26,20 @@ def build():
     raise RuntimeError("Cargo did not produce a catalog benchmark")
 
 
-def corpus(pages):
+def corpus(pages, change_percent=0):
     digest = hashlib.sha256()
-    size = 0
+    size = changed_bytes = changed = 0
     for page in range(pages):
-        item = {"id": page, "quantity": (page * 7 + 3) % 101}
+        update = page % 100 < change_percent
+        item = {"id": page, "quantity": (page * 7 + 3) % 101 + int(update)}
         links = [page + 1] if page < pages - 1 else []
         body = json.dumps({"items": [item], "next": links}, separators=(",", ":")).encode()
         digest.update(body)
         size += len(body)
-    return digest.hexdigest(), size
+        if update:
+            changed += 1
+            changed_bytes += len(body)
+    return digest.hexdigest(), size, changed, changed_bytes
 
 
 def cpu(process):
@@ -81,16 +85,24 @@ def measure(binary, method, phase, pages, cpus):
     return {**json.loads(line), "cpu_s": elapsed_cpu, "peak_bytes": peak}
 
 
-def collect(binary, samples, pages, cpus):
-    digest, size = corpus(pages)
+def collect(binary, samples, pages, cpus, scenario):
     rows = []
-    methods = ("spider", "minimal")
+    if scenario == "refresh":
+        methods = ("full", "conditional")
+        phases = {f"refresh-{rate}": corpus(pages, rate) for rate in (0, 1, 10, 100)}
+    else:
+        methods = ("spider", "minimal")
+        phases = dict.fromkeys(("cold", "warm"), corpus(pages))
     for sample in range(1, samples + 1):
-        for phase in ("cold", "warm"):
+        for phase, (digest, size, changed, changed_bytes) in phases.items():
             for method in methods if sample % 2 else reversed(methods):
                 metrics = measure(binary, method, phase, pages, cpus)
+                expected_hits = pages - changed if method == "conditional" else 0
+                expected_bytes = changed_bytes if method == "conditional" else size
                 if (metrics["records"] != pages or metrics["requests"] != pages
-                        or metrics["errors"] or metrics["body_bytes"] != size):
+                        or metrics["errors"] or metrics["decoded_bytes"] != size
+                        or metrics["not_modified"] != expected_hits
+                        or metrics["body_bytes"] != expected_bytes):
                     raise RuntimeError("invalid catalog result; no timing accepted")
                 rows.append({"sample": sample, "method": method, "phase": phase,
                              "corpus_sha256": digest, **metrics})
@@ -114,6 +126,7 @@ def summarize(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--scenario", choices=["static", "refresh"], default="static")
     parser.add_argument("--samples", type=int, default=5)
     parser.add_argument("--pages", type=int, default=10_000)
     parser.add_argument("--cpus", type=int, nargs="+", help="logical CPU IDs for the worker")
@@ -122,7 +135,7 @@ def main():
         parser.error("expected at least one sample and 1..10000 pages")
     if args.out.exists() or not args.out.parent.is_dir():
         parser.error("choose a new CSV path in an existing directory")
-    rows = collect(build(), args.samples, args.pages, args.cpus)
+    rows = collect(build(), args.samples, args.pages, args.cpus, args.scenario)
     with args.out.open("x", encoding="utf-8", newline="") as out:
         writer = csv.DictWriter(out, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()

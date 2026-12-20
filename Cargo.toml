@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/aycc-core", "crates/aycc-engine", "crates/aycc-cli", "crates/aycc-sources"]
+members = ["crates/aycc-core", "crates/aycc-engine", "crates/aycc-cli", "crates/aycc-sources", "crates/aycc-store"]
 resolver = "3"
 
 [workspace.package]
@@ -11,6 +11,7 @@ publish = false
 aycc-core = { path = "crates/aycc-core" }
 aycc-engine = { path = "crates/aycc-engine" }
 aycc-sources = { path = "crates/aycc-sources" }
+aycc-store = { path = "crates/aycc-store" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 csv = "1"
 serde = { version = "1", features = ["derive"] }

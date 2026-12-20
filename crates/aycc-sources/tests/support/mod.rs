@@ -8,6 +8,7 @@ use std::thread;
 use std::time::Duration;
 
 use aycc_engine::{Allowance, Failure, Response, Transport};
+use aycc_store::{Conditional, Reply};
 
 mod spider;
 
@@ -32,6 +33,16 @@ impl Local {
     pub fn new(
         method: Method,
         respond: impl Fn(u32) -> (u16, String) + Send + 'static,
+    ) -> io::Result<Self> {
+        Self::versioned(method, move |page| {
+            let (status, body) = respond(page);
+            (status, body, None)
+        })
+    }
+
+    pub fn versioned(
+        method: Method,
+        respond: impl Fn(u32) -> (u16, String, Option<String>) + Send + 'static,
     ) -> io::Result<Self> {
         let client = match method {
             Method::Minimal => Client::Minimal(
@@ -79,16 +90,41 @@ impl Local {
             state.received.load(Ordering::Relaxed),
         )
     }
+
+    pub fn payload(&self) -> u64 {
+        self.server.state.payload.load(Ordering::Relaxed)
+    }
+
+    pub fn not_modified(&self) -> u64 {
+        self.server.state.not_modified.load(Ordering::Relaxed)
+    }
 }
 
 impl Transport for Local {
     fn get(&mut self, page: u32, remaining: Allowance) -> Result<Response, Failure> {
+        Ok(self.request(page, remaining, None)?.response)
+    }
+}
+
+impl Conditional for Local {
+    fn request(
+        &mut self,
+        page: u32,
+        remaining: Allowance,
+        if_none_match: Option<&str>,
+    ) -> Result<Reply, Failure> {
         let url = format!("http://{}/page/{page}", self.server.addr);
         match &mut self.client {
-            Client::Spider(adapter) => adapter.get(&url, remaining),
+            Client::Spider(adapter) => Ok(Reply {
+                response: adapter.get(&url, remaining)?,
+                cacheable_etag: None,
+            }),
             Client::Minimal(agent) => {
-                let mut response = agent
-                    .get(&url)
+                let mut request = agent.get(&url);
+                if let Some(tag) = if_none_match {
+                    request = request.header("If-None-Match", tag);
+                }
+                let mut response = request
                     .config()
                     .timeout_global(Some(remaining.time))
                     .build()
@@ -101,9 +137,22 @@ impl Transport for Local {
                     .take(remaining.bytes.saturating_add(1))
                     .read_to_end(&mut body)
                     .map_err(|_| Failure::Transport)?;
-                Ok(Response {
-                    status: response.status().as_u16(),
-                    body,
+                let headers = response.headers();
+                let cacheable_etag =
+                    if headers.contains_key("cache-control") || headers.contains_key("vary") {
+                        None
+                    } else {
+                        headers
+                            .get("etag")
+                            .and_then(|value| value.to_str().ok())
+                            .map(str::to_owned)
+                    };
+                Ok(Reply {
+                    response: Response {
+                        status: response.status().as_u16(),
+                        body,
+                    },
+                    cacheable_etag,
                 })
             }
         }
@@ -115,6 +164,8 @@ struct State {
     requests: AtomicU64,
     sent: AtomicU64,
     received: AtomicU64,
+    payload: AtomicU64,
+    not_modified: AtomicU64,
     stop: AtomicBool,
 }
 
@@ -137,7 +188,7 @@ impl Drop for Server {
 fn serve(
     stream: TcpStream,
     state: &State,
-    respond: &impl Fn(u32) -> (u16, String),
+    respond: &impl Fn(u32) -> (u16, String, Option<String>),
 ) -> io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(3)))?;
     stream.set_nodelay(true)?;
@@ -155,6 +206,7 @@ fn serve(
             .and_then(|url| url.strip_prefix("/page/"))
             .and_then(|id| id.parse().ok())
             .ok_or(io::ErrorKind::InvalidData)?;
+        let mut validator = None;
         loop {
             line.clear();
             if socket.read_line(&mut line)? == 0 {
@@ -164,9 +216,14 @@ fn serve(
             if line == "\r\n" {
                 break;
             }
+            if let Some((name, value)) = line.split_once(':')
+                && name.eq_ignore_ascii_case("if-none-match")
+            {
+                validator = Some(value.trim().to_owned());
+            }
         }
         state.requests.fetch_add(1, Ordering::Relaxed);
-        let (status, body) = respond(page);
+        let (status, body, tag) = respond(page);
         if status == 0 {
             return Ok(());
         }
@@ -178,10 +235,22 @@ fn serve(
         } else {
             ""
         };
-        let response = format!(
-            "HTTP/1.1 {status} Test\r\n{redirect}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
-            body.len()
-        );
+        let etag = tag
+            .as_ref()
+            .map(|v| format!("ETag: {v}\r\n"))
+            .unwrap_or_default();
+        let response = if status == 200 && validator.is_some() && validator == tag {
+            state.not_modified.fetch_add(1, Ordering::Relaxed);
+            format!("HTTP/1.1 304 Not Modified\r\n{etag}\r\n")
+        } else {
+            state
+                .payload
+                .fetch_add(body.len() as u64, Ordering::Relaxed);
+            format!(
+                "HTTP/1.1 {status} Test\r\n{redirect}{etag}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            )
+        };
         state.sent.fetch_add(sent as u64, Ordering::Relaxed);
         state
             .received
