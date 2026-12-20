@@ -2,7 +2,19 @@
 
 A planned Rust crawler for repeatable, resource-aware extraction from authorized sources. CLI name: `aycc`.
 
-**Status** • The project foundation includes contributor guidance, GitHub delivery tooling and a historical reference dataset. The Rust workspace and live connector are roadmap items. No performance results are claimed.
+**Status** • The Rust workspace includes `aycc-core` and the `aycc` command. Help and version are available; extraction and live sources are not implemented yet. No performance results are claimed.
+
+## Run the CLI
+
+Install Rust stable. From the repository root:
+
+```sh
+cargo fetch --locked
+cargo run --frozen -- --help
+cargo run --frozen -- --version
+```
+
+`aycc` writes help and version to stdout. Missing, unknown or extra arguments return exit code 2 with usage on stderr.
 
 ## Getting started
 
@@ -14,10 +26,10 @@ A planned Rust crawler for repeatable, resource-aware extraction from authorized
 - [Contributing](CONTRIBUTING.md) · [Conventions](CONVENTIONS.md) · [Review](REVIEW.md)
 - [Governance](GOVERNANCE.md) · [Security](SECURITY.md) · [Releases](RELEASING.md) · [Changelog](CHANGELOG.md)
 
-Run the local checks from the repository root with Python 3.10+.
+Run the local checks with Python 3.10+, stable Rust, rustfmt and Clippy. Run `cargo fetch --locked` first on a new clone or when the lockfile changes.
 
 ```sh
 python tools/dev/verify.py
 ```
 
-This checks the required files, local documentation links, historical oracle and delivery tests. It needs no GitHub login or live weather API key. The same command runs in the `aycc-verify` job on pull requests to main, pushes to main and merge groups. Rust checks activate when the root Cargo.toml lands.
+This checks the required files, local documentation links, historical oracle and delivery tests, then runs rustfmt, Clippy and workspace tests offline. It needs no GitHub login or live weather API key. The same command runs in the `aycc-verify` job on pull requests to main, pushes to main and merge groups.

@@ -1,0 +1,12 @@
+[package]
+name = "aycc-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "aycc"
+path = "src/main.rs"
+
+[dependencies]
+aycc-core.workspace = true

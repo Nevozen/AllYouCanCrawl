@@ -1,4 +1,4 @@
-"""Offline project checks, with Cargo gates once the workspace exists."""
+"""Offline project checks for the AYCC workspace."""
 import csv
 import os
 from pathlib import Path
@@ -23,7 +23,9 @@ def main():
                  "docs/BENCHMARKS.md", "docs/REFERENCES.md", ".gitattributes", ".gitignore",
                  ".github/workflows/ci.yml", ".github/PULL_REQUEST_TEMPLATE.md",
                  ".github/ISSUE_TEMPLATE/bug.md", ".github/ISSUE_TEMPLATE/feature.md",
-                 "tools/dev/flow.py", "tools/ci/test_delivery.py"):
+                 "tools/dev/flow.py", "tools/ci/test_delivery.py", "Cargo.toml", "Cargo.lock",
+                 "crates/aycc-core/Cargo.toml", "crates/aycc-cli/Cargo.toml",
+                 "crates/aycc-cli/tests/cli.rs"):
         check(Path(name).is_file() and Path(name).stat().st_size, f"Missing or empty {name}")
     docs = list(Path(".").glob("*.md"))
     for sub in ("docs", "changes", ".github"):
@@ -46,16 +48,11 @@ def main():
     check(suite.countTestCases(), "No repository tests discovered")
     check(unittest.TextTestRunner().run(suite).wasSuccessful(), "Repository tests failed")
     print(f"Checked {len(docs)} documents and 7 historical records.", flush=True)
-    if not Path("Cargo.toml").is_file():
-        check(not Path("Cargo.lock").exists() and not list(Path("crates").rglob("*.rs"))
-              and not list(Path("src").rglob("*.rs")), "Root Cargo.toml is missing")
-        print("Documentation bootstrap only. No Rust workspace to test.")
-        return
-    check(Path("Cargo.lock").is_file(), "Generate and commit Cargo.lock first")
+    offline = {**os.environ, "CARGO_NET_OFFLINE": "true"}
     for args in (["fmt", "--all", "--", "--check"],
-                 ["clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"],
-                 ["test", "--workspace", "--locked"]):
-        subprocess.run(["cargo", *args], check=True)
+                 ["clippy", "--workspace", "--all-targets", "--frozen", "--", "-D", "warnings"],
+                 ["test", "--workspace", "--frozen"]):
+        subprocess.run(["cargo", *args], env=offline, check=True)
 
 
 if __name__ == "__main__":

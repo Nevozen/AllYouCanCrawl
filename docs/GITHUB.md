@@ -2,7 +2,9 @@
 
 ## One-time setup
 
-Use a trusted local clone with one GitHub.com origin for both fetch and push. Start with an existing main branch and Git identity. Install Git, GitHub CLI, Python 3.10+ and Rust stable when implementing P01. Authenticate gh through the normal login flow. Verify `git remote -v`, `gh auth status` and `gh repo view` privately. Never paste credentials into a prompt.
+Use a trusted local clone with one GitHub.com origin for both fetch and push. Start with an existing main branch and Git identity. Install Git, GitHub CLI, Python 3.10+ and Rust stable with rustfmt and Clippy. Authenticate gh through the normal login flow. Verify `git remote -v`, `gh auth status` and `gh repo view` privately. Never paste credentials into a prompt.
+
+CI prepares the toolchain and runs `cargo fetch --locked` before offline verification. Run the same fetch locally after cloning or changing dependencies. Clippy and tests use `--frozen`: missing dependencies or a stale lockfile fail the check instead of fetching or rewriting the lockfile.
 
 The helper accepts an origin named AllYouCanCrawl (case insensitive). For a different owner-approved repo name set `git config --local aycc.repository OWNER/REPO` after checking the destination. To pin the owner explicitly use this setting even for the default name. Never point it to a reference project.
 
