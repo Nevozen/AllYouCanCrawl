@@ -42,6 +42,14 @@ cargo run --quiet --frozen -- crawl https://store.example/ --input tests/fixture
 
 Use `--format json|csv|jsonl|markdown|sqlite` and `--output FILE` to [export web records](docs/decisions/0009-web-exports.md) to a new file. SQLite requires a file.
 
+## Local API
+
+```sh
+cargo run --quiet --frozen -- serve --offline
+```
+
+Send inline jobs to `http://127.0.0.1:8787/v1/crawl`. Omit `--offline` to allow authorized live jobs on a trusted machine. See [the REST API and Python and JavaScript SDKs](docs/API.md).
+
 ## Forecasts
 
 Both forecast options are required. JSON has a `records` array; CSV includes provenance on each row. See [the fixture export contract](docs/decisions/0003-forecast-export.md).
