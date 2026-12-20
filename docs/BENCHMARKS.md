@@ -7,6 +7,7 @@ The stretch targets are 100× less elapsed time and 99.9% less CPU time, peak RA
 - [P07: Minimal HTTP vs. Spider](bench/p07-catalog/README.md) on the same 10,000 loopback pages, cold and warm. Includes the raw measurements and reproduction instructions.
 - [P08: Conditional refresh vs. full fetch](bench/p08-refresh/README.md) at 0%, 1%, 10% and 100% changes. Fewer body bytes did not guarantee fewer HTTP bytes or lower latency.
 - [P10: Regression calibration and same-revision controls](bench/p10-gate/README.md). Offline replay was stable on the measured configuration; loopback timing was not.
+- [P24: Offline web extraction](bench/p24-web/README.md). Compare CSS, XPath, row detection and local prompts on one HTML input, and JSON Pointer, array detection and prompts on a separate JSON input.
 
 ## Baselines
 
@@ -17,6 +18,7 @@ Compare the same job and output semantics. Use RAE as the reference for setup an
 | Scenario | Fixed conditions | Acceptance |
 | --- | --- | --- |
 | Jeddah replay | Local provider fixture and fixed clock | Seven dates, 21 values, provenance and explicit errors |
+| Web replay | Same fixture and projected fields within each media type | Two ordered products, exact types, schema and imported provenance; no network or cache |
 | Static crawl | Local corpus, 10,000 pages, bounded depth | Same distinct records and fields |
 | Rendered pages | Local scripted pages with known output | Same records, include child processes |
 | Recrawl | 0%, 1%, 10% and 100% changes | No missed changes or stale output |
@@ -43,7 +45,7 @@ python tools/bench/run.py --calibrate --out baseline.csv --scenario replay --sam
 python tools/bench/run.py --baseline baseline.csv --out candidate.csv --scenario replay --samples 9 --cpus 5
 ```
 
-Choose the same scenario for both commands. `replay` runs 500000 offline Jeddah forecasts per sample. `static` (default) measures the cold and warm catalog, and `refresh` measures four update rates. Controlled HTTP runs require 10000 pages. Use at least five samples per method and phase. The runner checks affinity and AC status where reported. It compares a configuration digest covering platform, processor description, core counts, affinity, RAM, Python, psutil and compiler. This catches configuration drift, not all load or hardware differences. Do not reuse the checked-in timings as a portable threshold.
+Choose the same scenario for both commands. `replay` runs 500000 offline Jeddah forecasts per sample. `web` runs 200000 offline menu extractions per sample for each of seven method and input pairs. `static` (default) measures the cold and warm catalog, and `refresh` measures four update rates. Controlled HTTP runs require 10000 pages. Use at least five samples per method and phase. The runner checks affinity and AC status where reported. It compares a configuration digest covering platform, processor description, core counts, affinity, RAM, Python, psutil and compiler. This catches configuration drift, not all load or hardware differences. Do not reuse the checked-in timings as a portable threshold.
 
 The [gate](../tools/bench/regression.py) validates workload identity, complete sample groups, reference digest, counts, errors, body and decoded bytes, 304 counts and finite counters before comparing medians. The Rust worker also verifies every record. Incorrect or incomparable samples fail immediately. A timing retry cannot turn bad data into a pass.
 
@@ -51,4 +53,4 @@ Each method and phase gets separate limits for elapsed time, CPU, peak working s
 
 If any MAD exceeds 5% of its median, the series is too noisy to identify regressions reliably. An unstable calibration exits 2 and cannot be used as a baseline. If a candidate is noisy or exceeds any limit, the tool repeats the entire comparison once and writes a separate `candidate-rerun.csv`. A repeated violation in the same metric, method and phase on two stable sets fails (exit 1). Unstable reruns, signals after a noisy first set or only new signals are inconclusive (exit 2). A clean rerun reports the transient signal. Preserve all samples and investigate before changing the baseline.
 
-`python tools/dev/verify.py` runs small catalog and replay correctness checks and deterministic gate tests offline, not hardware-dependent timing thresholds. No `psutil` installation is needed for CI.
+`python tools/dev/verify.py` runs small catalog, forecast and web replay correctness checks and deterministic gate tests offline, not hardware-dependent timing thresholds. No `psutil` installation is needed for CI.

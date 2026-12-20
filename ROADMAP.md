@@ -28,6 +28,6 @@ Each row is one independently deliverable PR. Mark a row **Done** in its own PR 
 | P21 | `feat/web-export` | **Done.** Export validated web records as JSON, CSV, JSONL, Markdown and SQLite. |
 | P22 | `feat/local-api` | **Done.** Expose bounded jobs through a local REST API and Python and JavaScript clients. |
 | P23 | `feat/dashboard` | **Done.** Run jobs and inspect results in a local dashboard. |
-| P24 | `perf/web-benchmarks` | Measure equivalent extraction methods with offline correctness checks and publish raw data. |
+| P24 | `perf/web-benchmarks` | **Done.** Measure equivalent extraction methods with offline correctness checks and [publish raw data](docs/bench/p24-web/README.md). |
 
 Dependencies run top to bottom. Track specific bottlenecks discovered during P07 as separate PRs. Avoid opening placeholder implementation branches before their work starts.

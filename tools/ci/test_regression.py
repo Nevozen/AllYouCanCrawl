@@ -82,6 +82,17 @@ class Regression(unittest.TestCase):
         self.assertEqual(regression.check(baseline, measure)[0], 0)
         self.assertEqual(attempts, [1])
 
+    def test_web_methods_must_match_their_own_input_and_have_no_io(self):
+        expected = regression.workloads("web", 10)
+        data = [{**row, "received_bytes": 0, "sent_bytes": 0} for row in rows(expected)]
+        regression.series(data, expected, 5, "pinned")
+        html = expected["html", "css"]
+        other = expected["json", "infer"]
+        for bad in [{"corpus_sha256": other["corpus_sha256"]}, {"records": html["records"] - 1},
+                    {"persisted_bytes": 1}, {"requests": 1}, {"decoded_bytes": other["decoded_bytes"]}]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                regression.series([{**data[0], **bad}, *data[1:]], expected, 5, "pinned")
+
     def test_only_a_regression_in_the_same_cell_and_metric_is_confirmed(self):
         slow = {**self.base, self.wall: [1.06] * 5}
         bigger = {**self.base, self.memory: [12000] * 5}

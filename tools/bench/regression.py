@@ -27,6 +27,22 @@ def corpus(pages, change_percent=0):
 
 
 def workloads(scenario, units):
+    if scenario == "web":
+        root = Path(__file__).resolve().parents[2] / "tests/fixtures/web"
+        expected = {}
+        for phase, filename, methods in [
+            ("html", "shop.html", ("css", "xpath", "infer", "prompt")),
+            ("json", "menu.json", ("pointer", "infer", "prompt")),
+        ]:
+            data = (root / filename).read_bytes()
+            for method in methods:
+                expected[phase, method] = {
+                    "corpus_sha256": hashlib.sha256(data).hexdigest(), "records": 2 * units,
+                    "requests": 0, "errors": 0, "decoded_bytes": len(data) * units,
+                    "body_bytes": 0, "not_modified": 0, "sent_bytes": 0, "received_bytes": 0,
+                    "persisted_bytes": 0, "retained_bytes": 0,
+                }
+        return expected
     if scenario == "replay":
         root = Path(__file__).resolve().parents[2]
         data = (root / "tests/fixtures/jeddah/basic-day.json").read_bytes()
