@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use aycc_core::{Batch, FieldError, Job, Provenance, Resource, Schema, Usage};
 
 pub mod adaptive;
+pub mod web;
 
 /// Page numbers, never destinations supplied by a response.
 pub struct Page<T> {
