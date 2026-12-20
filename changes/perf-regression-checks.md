@@ -1,0 +1,1 @@
+- Performance: compare pinned catalog or replay measurements against a calibrated baseline, reject incorrect output and rerun suspected regressions once.
