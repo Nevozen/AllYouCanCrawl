@@ -22,7 +22,7 @@ Each row is one independently deliverable PR. Mark a row **Done** in its own PR 
 | P15 | `feat/json-records` | **Done.** Extract records from documented JSON responses. |
 | P16 | `feat/pagination` | **Done.** Follow next pages and cursor tokens under the original limits. |
 | P17 | `feat/rendering` | **Done.** Offer opt-in isolated JavaScript rendering without unconstrained browser traffic. |
-| P18 | `feat/schema-detection` | Detect record shapes, field types and missing values. |
+| P18 | `feat/schema-detection` | **Done.** Detect record shapes, field types and missing values. |
 | P19 | `feat/language-extraction` | Translate natural-language extraction requests to explicit fields. |
 | P20 | `feat/persistent-refresh` | Persist permitted validators and revalidate pages before reusing data. |
 | P21 | `feat/web-export` | Export validated web records as JSON, CSV, JSONL, Markdown and SQLite. |

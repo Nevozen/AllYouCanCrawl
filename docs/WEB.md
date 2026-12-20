@@ -41,6 +41,17 @@ In Git Bash on Windows, prefix commands containing JSON Pointers or XPath with `
 
 For an authorized documented GET endpoint, omit `--input` and supply the actual HTTPS URL. A JSON or `+json` response must contain an object or a nonempty array of up to 10000 objects, optionally at `--items` (a JSON Pointer). By default the complete selected objects are returned; request only public fields you need. `--fields` projects columns from each record, including HTML records. `alias=/path` selects a nested value relative to the row. Missing or null required values fail the batch; zero and false retain their types. Query strings are omitted from provenance, not from arbitrary extracted data.
 
+## Infer a schema
+
+```sh
+aycc crawl https://store.example/menu/ --input tests/fixtures/web/shop.html --infer
+aycc crawl https://store.example/menu/ --input tests/fixtures/web/shop.html --fields name,price
+```
+
+`--infer` reports the observed top-level field types and present, missing and null counts across **all** returned rows. Present includes null. It does not infer mandatory fields, coerce price strings to numbers or fill gaps. In the example, one of two products lacks an image. Explicit `--fields` makes those fields required.
+
+For JSON, a single nested array of objects can be inferred; multiple candidate arrays require `--items`. For HTML, inference recognizes product, `data-record` or article containers, `data-field`, simple `itemprop` names, common class hints and image references. Field names outside the overview also request row detection. This is a heuristic, not a universal page model. Use explicit row and field selectors to override it. Schema reports are limited to 1024 distinct field names.
+
 ## Link discovery
 
 ```sh
