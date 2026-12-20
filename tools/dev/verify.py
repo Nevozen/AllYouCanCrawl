@@ -26,6 +26,7 @@ def main():
                  "tools/dev/flow.py", "tools/ci/test_delivery.py", "tools/ci/test_regression.py",
                  "tools/bench/run.py", "tools/bench/regression.py",
                  "crates/aycc-sources/benches/catalog.rs", "crates/aycc-sources/benches/replay.rs",
+                 "crates/aycc-sources/benches/web.rs",
                  "Cargo.toml", "Cargo.lock",
                  "crates/aycc-core/Cargo.toml", "crates/aycc-cli/Cargo.toml",
                  "crates/aycc-cli/tests/cli.rs"):
@@ -55,7 +56,8 @@ def main():
     for args in (["fmt", "--all", "--", "--check"],
                  ["clippy", "--workspace", "--all-targets", "--frozen", "--", "-D", "warnings"],
                  ["test", "--workspace", "--frozen"],
-                 ["test", "-p", "aycc-sources", "--bench", "catalog", "--bench", "replay", "--frozen"]):
+                 ["test", "-p", "aycc-sources", "--bench", "catalog", "--bench", "replay",
+                  "--bench", "web", "--frozen"]):
         subprocess.run(["cargo", *args], env=offline, check=True)
 
 

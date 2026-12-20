@@ -124,7 +124,7 @@ def summarize(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--scenario", choices=["static", "refresh", "replay"], default="static")
+    parser.add_argument("--scenario", choices=["static", "refresh", "replay", "web"], default="static")
     parser.add_argument("--samples", type=int, default=5)
     parser.add_argument("--pages", type=int, default=10_000)
     parser.add_argument("--cpus", type=int, nargs="+", help="logical CPU IDs for the worker")
@@ -140,15 +140,15 @@ def main():
     controlled = args.calibrate or args.baseline
     if controlled and (args.samples < 5 or args.pages != 10_000):
         parser.error("controlled runs require at least five samples and 10000 pages")
-    if args.scenario == "replay" and args.pages != 10_000:
+    if args.scenario in ("web", "replay") and args.pages != 10_000:
         parser.error("--pages applies only to HTTP jobs")
-    units = 500_000 if args.scenario == "replay" else args.pages
+    units = {"web": 50_000, "replay": 500_000}.get(args.scenario, args.pages)
     expected = regression.workloads(args.scenario, units)
     runner = runner_id(args.cpus) if controlled else None
     if args.baseline:
         with args.baseline.open(encoding="utf-8", newline="") as source:
             baseline = regression.series(csv.DictReader(source), expected, args.samples, runner)
-    binary = build("replay" if args.scenario == "replay" else "catalog")
+    binary = build(args.scenario if args.scenario in ("web", "replay") else "catalog")
 
     def measure_set(attempt):
         rows = collect(binary, args.samples, units, args.cpus, expected)
