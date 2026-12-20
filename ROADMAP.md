@@ -6,7 +6,7 @@ Each row is one independently deliverable PR. Mark a row **Done** in its own PR 
 | --- | --- | --- |
 | P00 | `chore/project-foundation` | **Done.** Install these documents, CI and workflow helpers. Demonstrate a passing project check. |
 | P01 | `chore/rust-workspace` | **Done.** Add root Cargo workspace, lockfile, aycc-core and aycc-cli. Verify help, version, invalid input and offline CI. |
-| P02 | `feat/typed-records` | Define generic source, schema, provenance, limits and errors. Test valid and missing fields without provider imports. |
+| P02 | `feat/typed-records` | **Done.** Define generic source, schema, provenance, limits and errors. Test valid and missing fields without provider imports. |
 | P03 | `feat/jeddah-fixture` | Build an independent provider-shaped input fixture and adapter. Match the checked-in 7 dates and 21 values. Reject malformed and stale samples. |
 | P04 | `feat/forecast-export` | Expose the fixture through CLI, JSON and CSV, with explicit source mode and deterministic tests. |
 | P05 | `feat/meteoblue-live` | Add authorized basic-day input with timeouts and redacted errors. Test with a local mock. Document any pending live comparison. |

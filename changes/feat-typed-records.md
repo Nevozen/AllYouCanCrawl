@@ -1,0 +1,1 @@
+- Added typed batch validation in `aycc-core` with source provenance, usage limits and row-specific errors.

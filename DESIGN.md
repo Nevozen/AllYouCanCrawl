@@ -23,3 +23,7 @@ Use a small Cargo workspace. Create each crate when its first consumer exists.
 ## First decisions
 
 Start with CLI and fixtures. Evaluate Spider as a library against a minimal HTTP baseline before committing to it. Compare generated-client setup and actual repeated execution separately. Keep reusable source descriptions declarative. Do not run arbitrary generated code from fetched content. Add an architecture decision record in docs/decisions/ when data formats or major dependencies change.
+
+## Typed records
+
+`aycc-core` validates a bounded batch with `Job { source, schema, limits }`. Adapters supply the input rows, the original capture time if known and a usage snapshot. See [the typed batch decision](docs/decisions/0001-typed-batches.md) and [a complete inventory example](crates/aycc-core/tests/records.rs).
