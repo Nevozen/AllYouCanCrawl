@@ -33,7 +33,11 @@ Try an offline example first:
 cargo run --quiet --frozen -- crawl https://store.example/menu/ --input tests/fixtures/web/shop.html
 ```
 
-`--input` uses the URL only as context for relative references. Imported files have no invented timestamp, no network requests and deterministic JSON. Use UTF-8 HTML, `.json` or `.txt`. See [web record formats](docs/WEB.md) for CSS, XPath and JSON examples.
+`--input` uses the URL only as context for relative references. Imported files have no invented timestamp, no network requests and deterministic JSON. Use UTF-8 HTML, `.json` or `.txt`. See [web record formats](docs/WEB.md) for CSS, XPath, JSON, inference and local language examples.
+
+```sh
+cargo run --quiet --frozen -- crawl https://store.example/ --input tests/fixtures/web/menu.json --prompt "Ambil semua nama produk, harga dan ketersediaan stok"
+```
 
 ## Forecasts
 

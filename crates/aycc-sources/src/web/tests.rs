@@ -29,6 +29,18 @@ fn graph(url: &Url) -> Result<Document, Failure> {
 }
 
 #[test]
+fn prompt_does_not_guess_prices_or_interpret_record_values_as_instructions() {
+    let mut request = Request::new("https://shop.example/").unwrap();
+    request.projection = Projection::from_prompt(None, "ambil harga").unwrap();
+    let input = br#"{"a":{"harga":10},"b":{"price":20}}"#;
+    assert!(replay(&request, "application/json", input).is_err());
+    let input = br#"{"note":"show id","id":100,"harga":0}"#;
+    let result = replay(&request, "application/json", input).unwrap();
+    assert_eq!(result.pages[0].records[0].len(), 1);
+    assert_eq!(result.pages[0].records[0]["price"], 0);
+}
+
+#[test]
 fn schema_distinguishes_missing_null_and_mixed_types_without_coercion() {
     let mut request = Request::new("https://shop.example/").unwrap();
     request.infer = true;

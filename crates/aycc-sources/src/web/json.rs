@@ -3,12 +3,13 @@ use std::collections::HashSet;
 use aycc_engine::web::Failure;
 use serde_json::Value;
 
-use super::Record;
+use super::{Record, prompt};
 
 #[derive(Default)]
 pub struct Projection {
     pub(super) items: Option<String>,
     fields: Vec<(String, String)>,
+    natural: bool,
 }
 
 pub(super) fn pointer(path: &str) -> Result<(), Failure> {
@@ -25,6 +26,12 @@ pub(super) fn pointer(path: &str) -> Result<(), Failure> {
 }
 
 impl Projection {
+    pub fn from_prompt(items: Option<&str>, prompt: &str) -> Result<Self, Failure> {
+        let mut projection = Self::new(items, &prompt::fields(prompt)?)?;
+        projection.natural = true;
+        Ok(projection)
+    }
+
     pub fn new(items: Option<&str>, fields: &[String]) -> Result<Self, Failure> {
         if let Some(path) = items {
             pointer(path)?;
@@ -53,6 +60,7 @@ impl Projection {
         Ok(Self {
             items: items.map(str::to_owned),
             fields: columns,
+            natural: false,
         })
     }
 
@@ -99,14 +107,17 @@ impl Projection {
             let source = Value::Object(row);
             let mut record = Record::new();
             for (j, (name, path)) in self.fields.iter().enumerate() {
-                let value = source
-                    .pointer(path)
-                    .filter(|value| !value.is_null())
-                    .ok_or(Failure::Field {
-                        row: i + 1,
-                        column: j + 1,
-                        reason: "missing or null field",
-                    })?;
+                let value = if self.natural {
+                    prompt::lookup(&source, name)?
+                } else {
+                    source.pointer(path)
+                }
+                .filter(|value| !value.is_null())
+                .ok_or(Failure::Field {
+                    row: i + 1,
+                    column: j + 1,
+                    reason: "missing or null field",
+                })?;
                 bytes += value.to_string().len() + name.len();
                 if bytes > 16 * 1024 * 1024 {
                     return Err(Failure::Invalid("selected output exceeds 16 MiB"));

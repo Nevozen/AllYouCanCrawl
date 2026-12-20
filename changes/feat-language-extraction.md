@@ -1,0 +1,1 @@
+- Added offline Indonesian and English field requests via `--prompt`, with no model dependency.
