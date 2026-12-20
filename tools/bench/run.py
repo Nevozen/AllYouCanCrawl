@@ -171,6 +171,9 @@ def main():
     if args.calibrate:
         for key, center, spread, mad, limit in regression.limits(groups):
             print(*key, f"median={center:.8g} variance={spread:.8g} MAD={mad:.8g} limit={limit:.8g}")
+        if noise := regression.unstable(groups):
+            print("inconclusive: unstable calibration:", noise)
+            return 2
     return 0
 
 

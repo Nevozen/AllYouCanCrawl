@@ -85,6 +85,11 @@ def limits(baseline):
         yield key, center, variance(values), mad, center * 1.05 + 3 * mad
 
 
+def unstable(groups):
+    """Reject typical jitter above the 5% effect we want to investigate."""
+    return sorted(key for key, center, _, mad, _ in limits(groups) if mad > 0.05 * center)
+
+
 def compare(baseline, candidate):
     if not baseline or candidate.keys() != baseline.keys():
         raise ValueError("different measurement groups")
@@ -95,13 +100,23 @@ def compare(baseline, candidate):
 
 def check(baseline, measure):
     """Only performance signals get a retry. A correctness failure propagates."""
-    first = compare(baseline, measure(1))
-    if not first:
+    noise = unstable(baseline)
+    if noise:
+        return 2, f"inconclusive: unstable calibration: {noise}"
+    initial = measure(1)
+    first = compare(baseline, initial)
+    noisy = unstable(initial)
+    if not first and not noisy:
         return 0, "within measured limits"
-    second = compare(baseline, measure(2))
+    retry = measure(2)
+    second = compare(baseline, retry)
+    if retry_noise := unstable(retry):
+        return 2, f"inconclusive: unstable rerun: {retry_noise}"
+    if noisy and second:
+        return 2, f"inconclusive: unstable first set; signals on rerun: {sorted(second)}"
     repeated = sorted(first.keys() & second.keys())
     if repeated:
         return 1, f"repeated regression (phase, method, metric): {repeated}"
     if second:
         return 2, f"inconclusive: new signals on rerun: {sorted(second)}"
-    return 0, f"not reproduced on rerun: {sorted(first)}"
+    return 0, f"not reproduced on rerun: {sorted(set(first) | set(noisy))}"

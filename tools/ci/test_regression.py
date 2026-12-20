@@ -91,3 +91,11 @@ class Regression(unittest.TestCase):
         key = ("warm", "minimal", "persisted_bytes")
         changed = {**self.base, key: [1] * 5}
         self.assertIn(key, regression.compare(self.base, changed))
+
+    def test_noisy_hardware_is_inconclusive_not_a_code_regression(self):
+        noisy = {**self.base, self.wall: [0.6, 0.8, 1.2, 1.6, 2.0]}
+        slow = {**self.base, self.wall: [1.2] * 5}
+        self.assertEqual(regression.check(noisy, lambda _: self.fail("bad baseline"))[0], 2)
+        self.assertEqual(regression.check(self.base, lambda _: noisy)[0], 2)
+        self.assertEqual(regression.check(self.base, lambda n: noisy if n == 1 else slow)[0], 2)
+        self.assertEqual(regression.check(self.base, lambda n: noisy if n == 1 else self.base)[0], 0)
