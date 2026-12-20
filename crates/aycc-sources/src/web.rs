@@ -13,9 +13,11 @@ use url::Url;
 mod html;
 mod json;
 mod pagination;
+mod render;
 mod selectors;
 pub use json::Projection;
 pub use pagination::Pagination;
+pub use render::Render;
 pub use selectors::Selection;
 #[cfg(test)]
 mod tests;
@@ -28,6 +30,7 @@ pub struct Request {
     pub selection: Selection,
     pub projection: Projection,
     pub pagination: Pagination,
+    pub render: Option<Render>,
     pub max_depth: u32,
     pub max_bytes: u64,
     pub timeout: Duration,
@@ -41,6 +44,7 @@ impl Request {
             selection: Selection::default(),
             projection: Projection::default(),
             pagination: Pagination::default(),
+            render: None,
             max_depth: 4,
             max_bytes: 4 * 1024 * 1024,
             timeout: Duration::from_secs(30),
@@ -64,6 +68,8 @@ pub struct Page {
     pub captured_at: Option<DateTime<Utc>>,
     pub content_type: String,
     pub body_bytes: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rendered_bytes: Option<usize>,
     pub records: Vec<Record>,
 }
 
@@ -96,8 +102,19 @@ fn extract(
     body: &[u8],
     captured_at: Option<SystemTime>,
     discovery: Option<(&mut Frontier, u32)>,
+    started: Instant,
 ) -> Result<Page, Failure> {
     let raw = std::str::from_utf8(body).map_err(|_| Failure::Invalid("expected UTF-8 text"))?;
+    let rendered = match &request.render {
+        Some(worker) if media_type == "text/html" => Some(worker.run(
+            raw,
+            request.timeout.saturating_sub(started.elapsed()),
+            request.max_bytes,
+        )?),
+        Some(_) => return Err(Failure::Invalid("rendering requires HTML")),
+        None => None,
+    };
+    let raw = rendered.as_deref().unwrap_or(raw);
     let is_json = media_type == "application/json" || media_type.ends_with("+json");
     if request.projection.items.is_some() && !is_json {
         return Err(Failure::Invalid("JSON items require a JSON response"));
@@ -131,6 +148,7 @@ fn extract(
         captured_at: captured_at.map(Into::into),
         content_type: media_type.into(),
         body_bytes: body.len(),
+        rendered_bytes: rendered.as_ref().map(String::len),
         records: request.projection.project(records)?,
     })
 }
@@ -153,7 +171,8 @@ pub fn replay(request: &Request, media_type: &str, body: &[u8]) -> Result<Report
     if request.max_pages != 1 || request.pagination.explicit() {
         return Err(error(Failure::Invalid("offline input is a single page")));
     }
-    let page = extract(request, &request.seed, media_type, body, None, None).map_err(error)?;
+    let page =
+        extract(request, &request.seed, media_type, body, None, None, start).map_err(error)?;
     if start.elapsed() > request.timeout {
         return Err(error(Failure::Limit(Resource::Duration)));
     }
@@ -171,6 +190,10 @@ fn collect(
     request: &Request,
     mut fetch: impl FnMut(&Url) -> Result<Document, Failure>,
 ) -> Result<(Vec<Page>, bool), Failure> {
+    let started = Instant::now();
+    if request.render.is_some() && request.max_pages != 1 {
+        return Err(Failure::Invalid("rendering requires a single page"));
+    }
     let mut queue = Frontier::new(&request.seed, request.max_pages, request.max_depth)?;
     if request.pagination.explicit() && request.max_pages < 2 {
         return Err(Failure::Invalid(
@@ -191,6 +214,7 @@ fn collect(
             &doc.body,
             Some(SystemTime::now()),
             discovery,
+            started,
         )?);
     }
     Ok((pages, queue.limited()))

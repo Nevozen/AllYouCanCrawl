@@ -1,0 +1,1 @@
+- Added opt-in, single-page inline JavaScript rendering with isolated offline Chromium.

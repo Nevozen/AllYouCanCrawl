@@ -19,6 +19,12 @@ struct Args {
     /// Read permitted HTML, JSON or plain text instead of using the network
     #[arg(long)]
     input: Option<PathBuf>,
+    /// Render one permitted HTML page in sandboxed offline Chromium
+    #[arg(long)]
+    render: bool,
+    /// Wait for this CSS selector in the rendered document
+    #[arg(long, requires = "render")]
+    wait_for: Option<String>,
     /// JSON Pointer to the object or array to extract
     #[arg(long)]
     items: Option<String>,
@@ -106,6 +112,15 @@ pub fn command() -> ExitCode {
                 return ExitCode::from(2);
             }
         };
+    if args.render {
+        request.render = match web::Render::new(args.wait_for) {
+            Ok(render) => Some(render),
+            Err(error) => {
+                eprintln!("error: {error}");
+                return ExitCode::from(2);
+            }
+        };
+    }
     request.max_bytes = args.max_bytes;
     request.max_pages = args.max_pages as usize;
     request.max_depth = args.max_depth;
