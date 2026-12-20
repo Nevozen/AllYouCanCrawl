@@ -2,7 +2,11 @@
 
 Paket ini untuk root repo AllYouCanCrawl. Repo tujuan harus milikmu atau repo yang memang kamu kelola. Jangan menaruhnya di clone RAE, Spider atau MDM.
 
-## Pemasangan satu kali
+## Jika repo sudah berisi fondasi
+
+Tidak perlu menyalin ZIP lagi. Dari root clone, jalankan `python tools/dev/verify.py` dengan Python 3.10+ dan ikuti [konfigurasi GitHub](docs/GITHUB.md) sebelum mengirim PR. Lanjutkan dari tugas pertama yang belum selesai di [roadmap](ROADMAP.md).
+
+## Pemasangan satu kali di repo baru
 
 1. Pakai repo GitHub yang sudah punya branch main. Untuk repo baru, centang **Add a README file** saat membuatnya, lalu clone. Di Windows siapkan Git, Python 3.10+, GitHub CLI dan Rust stable dengan rustfmt serta clippy untuk PR Rust pertama.
 2. Buka folder clone di Codex. Letakkan ZIP satu tingkat di atas folder clone, sejajar dengan folder tersebut. Jika kamu sudah punya AGENTS.md, README.md atau workflow, minta Codex menggabungkan isinya dan mempertahankan perubahan lama.
