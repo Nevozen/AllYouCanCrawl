@@ -14,10 +14,12 @@ mod html;
 mod json;
 mod pagination;
 mod render;
+mod schema;
 mod selectors;
 pub use json::Projection;
 pub use pagination::Pagination;
 pub use render::Render;
+pub use schema::Schema;
 pub use selectors::Selection;
 #[cfg(test)]
 mod tests;
@@ -31,6 +33,7 @@ pub struct Request {
     pub projection: Projection,
     pub pagination: Pagination,
     pub render: Option<Render>,
+    pub infer: bool,
     pub max_depth: u32,
     pub max_bytes: u64,
     pub timeout: Duration,
@@ -45,6 +48,7 @@ impl Request {
             projection: Projection::default(),
             pagination: Pagination::default(),
             render: None,
+            infer: false,
             max_depth: 4,
             max_bytes: 4 * 1024 * 1024,
             timeout: Duration::from_secs(30),
@@ -55,6 +59,8 @@ impl Request {
 #[derive(Debug, Serialize)]
 pub struct Report {
     pub source_mode: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schema: Option<Schema>,
     pub pages: Vec<Page>,
     pub discovery_limited: bool,
     pub requests: u64,
@@ -125,17 +131,24 @@ fn extract(
             if let Some((queue, depth)) = discovery {
                 request.pagination.json(&data, url, queue, depth)?;
             }
-            request.projection.rows(&data)?
+            let rows = if request.infer && request.projection.items.is_none() {
+                schema::json_rows(&data)?
+            } else {
+                &data
+            };
+            request.projection.rows(rows)?
         }
         "text/html" | "application/xhtml+xml" => {
             let doc = html::parse(raw)?;
             if let Some((queue, depth)) = discovery {
                 html::discover(&doc, url, queue, depth, &request.pagination)?;
             }
-            if request.selection.is_empty() {
-                vec![html::overview(&doc, url)?]
-            } else {
+            if !request.selection.is_empty() {
                 request.selection.records(&doc, url)?
+            } else if request.infer || request.projection.needs_rows() {
+                schema::html_rows(&doc, url)?
+            } else {
+                vec![html::overview(&doc, url)?]
             }
         }
         "text/plain" if request.selection.is_empty() && !request.pagination.explicit() => {
@@ -173,13 +186,20 @@ pub fn replay(request: &Request, media_type: &str, body: &[u8]) -> Result<Report
     }
     let page =
         extract(request, &request.seed, media_type, body, None, None, start).map_err(error)?;
+    let pages = vec![page];
+    let schema = request
+        .infer
+        .then(|| Schema::inspect(&pages))
+        .transpose()
+        .map_err(error)?;
     if start.elapsed() > request.timeout {
         return Err(error(Failure::Limit(Resource::Duration)));
     }
     Ok(Report {
         source_mode: "imported",
+        schema,
         discovery_limited: false,
-        pages: vec![page],
+        pages,
         requests: 0,
         bytes,
         elapsed_ms: None,
@@ -233,6 +253,14 @@ pub fn crawl(request: &Request) -> Result<Report, Error> {
             reason,
             usage: session.usage(),
         })?;
+    let schema = request
+        .infer
+        .then(|| Schema::inspect(&pages))
+        .transpose()
+        .map_err(|reason| Error {
+            reason,
+            usage: session.usage(),
+        })?;
     session.remaining().map_err(|reason| Error {
         reason,
         usage: session.usage(),
@@ -240,6 +268,7 @@ pub fn crawl(request: &Request) -> Result<Report, Error> {
     let usage = session.usage();
     Ok(Report {
         source_mode: "live",
+        schema,
         pages,
         discovery_limited,
         requests: usage.requests,

@@ -56,6 +56,15 @@ impl Projection {
         })
     }
 
+    pub(super) fn needs_rows(&self) -> bool {
+        self.fields.iter().any(|(_, path)| {
+            !matches!(
+                path.split('/').nth(1),
+                Some("title" | "description" | "language" | "text" | "images" | "tables")
+            )
+        })
+    }
+
     pub(super) fn rows(&self, data: &Value) -> Result<Vec<Record>, Failure> {
         let data = if let Some(path) = &self.items {
             data.pointer(path)

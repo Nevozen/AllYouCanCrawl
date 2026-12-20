@@ -31,6 +31,9 @@ struct Args {
     /// Required columns: name,price or alias=/nested/value
     #[arg(long, value_delimiter = ',')]
     fields: Vec<String>,
+    /// Detect structured rows and report observed types, missing and null counts
+    #[arg(long)]
+    infer: bool,
     /// CSS selector for repeated row elements
     #[arg(long, alias = "selector", conflicts_with = "row_xpath")]
     row: Option<String>,
@@ -122,6 +125,7 @@ pub fn command() -> ExitCode {
         };
     }
     request.max_bytes = args.max_bytes;
+    request.infer = args.infer;
     request.max_pages = args.max_pages as usize;
     request.max_depth = args.max_depth;
     request.timeout = Duration::from_secs(args.timeout);

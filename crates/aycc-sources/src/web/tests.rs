@@ -29,6 +29,27 @@ fn graph(url: &Url) -> Result<Document, Failure> {
 }
 
 #[test]
+fn schema_distinguishes_missing_null_and_mixed_types_without_coercion() {
+    let mut request = Request::new("https://shop.example/").unwrap();
+    request.infer = true;
+    let json = br#"{"payload":{"rows":[{"n":0,"x":false},{"n":"0","x":null},{"n":1.5}]}}"#;
+    let report = replay(&request, "application/json", json).unwrap();
+    let schema = report.schema.unwrap();
+    assert_eq!(schema.rows, 3);
+    assert_eq!(schema.fields["x"].missing, 1);
+    assert_eq!(schema.fields["x"].nulls, 1);
+    assert_eq!(
+        schema.fields["n"].types.iter().copied().collect::<Vec<_>>(),
+        ["integer", "number", "string"]
+    );
+    assert!(replay(&request, "application/json", br#"{"a":[{}],"b":[{}]}"#).is_err());
+    let html = include_bytes!("../../../../tests/fixtures/web/shop.html");
+    let report = replay(&request, "text/html", html).unwrap();
+    assert_eq!(report.schema.unwrap().fields["image"].missing, 1);
+    assert_eq!(report.pages[0].records[1]["price"], "12000");
+}
+
+#[test]
 fn json_rows_are_all_required_and_errors_are_redacted() {
     let mut request = Request::new("https://shop.example/").unwrap();
     request.projection = Projection::new(Some("/rows"), &["price".into()]).unwrap();

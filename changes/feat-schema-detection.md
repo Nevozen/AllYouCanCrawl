@@ -1,0 +1,1 @@
+- Added automatic record detection and `--infer` reports for mixed types, missing fields and nulls.
