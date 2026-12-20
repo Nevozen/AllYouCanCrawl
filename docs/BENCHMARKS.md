@@ -1,6 +1,10 @@
 # Performance protocol
 
-The stretch targets are 100× less elapsed time and 99.9% less CPU time, peak RAM, persistent storage and transferred bytes. Report each independently. A 99.9% reduction leaves one thousandth of the original resource use. No result has been established yet.
+The stretch targets are 100× less elapsed time and 99.9% less CPU time, peak RAM, persistent storage and transferred bytes. Report each independently. A 99.9% reduction leaves one thousandth of the original resource use. These are goals, not measured project-wide results.
+
+## Published runs
+
+- [P07: Minimal HTTP vs. Spider](bench/p07-catalog/README.md) on the same 10,000 loopback pages, cold and warm. Includes the raw measurements and reproduction instructions.
 
 ## Baselines
 

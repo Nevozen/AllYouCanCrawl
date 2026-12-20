@@ -1,0 +1,1 @@
+- Performance: published reproducible cold and warm HTTP baselines for a validated 10,000-page local catalog.
