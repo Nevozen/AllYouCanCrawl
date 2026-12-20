@@ -1,0 +1,1 @@
+- Added opt-in same-origin discovery with `--max-pages`, `--max-depth` and explicit scope limits.
