@@ -23,7 +23,10 @@ def main():
                  "docs/BENCHMARKS.md", "docs/REFERENCES.md", ".gitattributes", ".gitignore",
                  ".github/workflows/ci.yml", ".github/PULL_REQUEST_TEMPLATE.md",
                  ".github/ISSUE_TEMPLATE/bug.md", ".github/ISSUE_TEMPLATE/feature.md",
-                 "tools/dev/flow.py", "tools/ci/test_delivery.py", "Cargo.toml", "Cargo.lock",
+                 "tools/dev/flow.py", "tools/ci/test_delivery.py", "tools/ci/test_regression.py",
+                 "tools/bench/run.py", "tools/bench/regression.py",
+                 "crates/aycc-sources/benches/catalog.rs", "crates/aycc-sources/benches/replay.rs",
+                 "Cargo.toml", "Cargo.lock",
                  "crates/aycc-core/Cargo.toml", "crates/aycc-cli/Cargo.toml",
                  "crates/aycc-cli/tests/cli.rs"):
         check(Path(name).is_file() and Path(name).stat().st_size, f"Missing or empty {name}")
@@ -51,7 +54,8 @@ def main():
     offline = {**os.environ, "CARGO_NET_OFFLINE": "true"}
     for args in (["fmt", "--all", "--", "--check"],
                  ["clippy", "--workspace", "--all-targets", "--frozen", "--", "-D", "warnings"],
-                 ["test", "--workspace", "--frozen"]):
+                 ["test", "--workspace", "--frozen"],
+                 ["test", "-p", "aycc-sources", "--bench", "catalog", "--bench", "replay", "--frozen"]):
         subprocess.run(["cargo", *args], env=offline, check=True)
 
 

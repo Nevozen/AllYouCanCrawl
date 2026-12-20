@@ -2,7 +2,6 @@
 //! before allowing teardown. No persistent files or child processes.
 
 use std::env;
-use std::io::{self, Write};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
@@ -16,6 +15,7 @@ use support::{Local, Method};
 
 #[path = "../tests/support/mod.rs"]
 mod support;
+mod worker;
 
 enum Driver {
     Full(Local),
@@ -118,12 +118,6 @@ fn trial(driver: &mut Driver, pages: u32, changes: u32) -> serde_json::Value {
     })
 }
 
-fn signal() -> String {
-    let mut line = String::new();
-    assert!(io::stdin().read_line(&mut line).expect("benchmark input") > 0);
-    line.trim().to_owned()
-}
-
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
     let changes = Arc::new(AtomicU32::new(0));
@@ -136,7 +130,7 @@ fn main() {
     let method = &args[1];
     let pages = args[3].parse().expect("page count");
     assert!((1..=10_000).contains(&pages));
-    assert_eq!(signal(), "start");
+    worker::wait("start");
     let rate = match args[2].as_str() {
         "cold" | "warm" => 0,
         phase => phase
@@ -152,16 +146,12 @@ fn main() {
         server
     });
     changes.store(rate, Ordering::Release);
-    println!("ready");
-    io::stdout().flush().unwrap();
-    assert_eq!(signal(), "go");
-    let started = Instant::now();
-    let local = server.get_or_insert_with(|| site(method, pages, changes));
-    let setup = started.elapsed();
-    let mut metrics = trial(local, pages, rate);
-    metrics["elapsed_s"] = json!(started.elapsed().as_secs_f64());
-    metrics["setup_s"] = json!(setup.as_secs_f64());
-    println!("{metrics}");
-    io::stdout().flush().unwrap();
-    assert_eq!(signal(), "done");
+    worker::measure(|| {
+        let started = Instant::now();
+        let local = server.get_or_insert_with(|| site(method, pages, changes));
+        let setup = started.elapsed();
+        let mut metrics = trial(local, pages, rate);
+        metrics["setup_s"] = json!(setup.as_secs_f64());
+        metrics
+    });
 }
