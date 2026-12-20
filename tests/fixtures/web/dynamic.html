@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><title>Local rendering example</title>
+<body>
+  <main>Pending</main>
+  <script>
+    const output = document.querySelector('main');
+    fetch('https://asset.invalid/example').then(
+      () => { output.textContent = 'unexpected network'; },
+      () => { output.textContent = 'Ready offline'; output.className = 'ready'; }
+    );
+  </script>
+</body></html>

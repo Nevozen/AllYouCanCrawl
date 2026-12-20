@@ -44,6 +44,65 @@ fn crawl_help_and_bad_destinations_need_no_network() {
 }
 
 #[test]
+fn rendering_is_opt_in_and_does_not_expand_the_network_scope() {
+    let out = aycc(&[
+        "https://store.example/",
+        "--input",
+        SHOP,
+        "--wait-for",
+        "article",
+    ]);
+    assert_eq!(out.status.code(), Some(2));
+    let out = aycc(&["https://store.example/", "--render", "--max-pages", "2"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8(out.stderr)
+            .unwrap()
+            .contains("0 requests")
+    );
+    let out = aycc(&[
+        "https://store.example/",
+        "--input",
+        SHOP,
+        "--render",
+        "--wait-for",
+        "[",
+    ]);
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+#[ignore = "requires the optional Playwright Chromium installation"]
+fn browser_executes_inline_dom_updates_without_subresource_access() {
+    let input = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/web/dynamic.html"
+    );
+    let args = [
+        "https://store.example/",
+        "--input",
+        input,
+        "--css",
+        "status=main",
+    ];
+    let plain = aycc(&args);
+    assert!(String::from_utf8(plain.stdout).unwrap().contains("Pending"));
+    let mut rendered = args.to_vec();
+    rendered.extend(["--render", "--wait-for", ".ready"]);
+    let output = aycc(&rendered);
+    assert!(output.status.success(), "{output:?}");
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["requests"], 0);
+    assert_eq!(report["pages"][0]["records"][0]["status"], "Ready offline");
+    assert!(report["pages"][0]["rendered_bytes"].as_u64().unwrap() > 0);
+    rendered.extend(["--timeout", "1"]);
+    rendered[7] = ".will-not-exist";
+    let error = aycc(&rendered);
+    assert!(!error.status.success());
+    assert!(error.stdout.is_empty());
+}
+
+#[test]
 fn nested_json_rows_preserve_zero_and_false() {
     let input = concat!(
         env!("CARGO_MANIFEST_DIR"),

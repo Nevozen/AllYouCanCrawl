@@ -16,6 +16,21 @@ aycc crawl https://store.example/menu/ --input tests/fixtures/web/shop.html --ro
 
 The CLI parses selectors before fetching. Empty row sets, multiple nodes for a single field, missing required values, over 32 fields, over 10000 rows per page or more than 16 MiB of selected values per page are errors. Diagnostics count rows and columns starting at one, CSS columns first, then XPath.
 
+## Optional inline JavaScript
+
+Use `--render` only for a trusted, authorized document that needs inline DOM updates. Install Python 3.11+ (`python` on Windows, `python3` elsewhere) and the optional sandboxed Chromium runtime separately:
+
+```sh
+python -m pip install playwright==1.59.0
+python -m playwright install chromium
+aycc crawl https://store.example/ --input tests/fixtures/web/dynamic.html --render --wait-for .ready --css status=main
+cargo test --frozen -p aycc-cli --test crawl browser_executes -- --ignored
+```
+
+The example changes from `Pending` to `Ready offline`. Without `--input`, the normal HTTPS client fetches one page after checking robots. Chromium receives the HTML over a pipe, not the seed URL. It runs in a fresh offline context on a synthetic origin with the browser sandbox enabled, `sandbox allow-scripts` CSP, blocked subrequests and no session import. This is not support for applications requiring remote scripts, additional API calls, frames or login. Use a documented JSON source for those data flows instead.
+
+`--wait-for` waits for a CSS match; otherwise the snapshot is taken after DOMContentLoaded. The remaining job deadline includes browser startup and shutdown. `rendered_bytes` is the DOM size, separately capped at the smaller of 4 MiB or `--max-bytes`. HTTP usage counts the original bodies. An unavailable sandbox, script error, external script tag, timeout or oversized snapshot fails the job; there is no static fallback. Browser CPU and RAM are not hard-capped. Browser-dependent checks are optional; static extraction never launches Python.
+
 ## JSON and fields
 
 ```sh
