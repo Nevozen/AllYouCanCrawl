@@ -14,3 +14,7 @@ ureq.workspace = true
 
 [dev-dependencies]
 spider = { version = "=2.37.27", default-features = false }
+
+[[bench]]
+name = "catalog"
+harness = false
