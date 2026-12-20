@@ -1,0 +1,1 @@
+- Added `aycc forecast --source fixture --format json` and `--format csv` for seven offline Jeddah forecasts with provenance.
