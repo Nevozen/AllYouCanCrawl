@@ -26,7 +26,7 @@ Each row is one independently deliverable PR. Mark a row **Done** in its own PR 
 | P19 | `feat/language-extraction` | **Done.** Translate natural-language extraction requests to explicit fields. |
 | P20 | `feat/persistent-refresh` | **Done.** Persist permitted validators and revalidate pages before reusing data. |
 | P21 | `feat/web-export` | **Done.** Export validated web records as JSON, CSV, JSONL, Markdown and SQLite. |
-| P22 | `feat/local-api` | Expose bounded jobs through a local REST API and Python and JavaScript clients. |
+| P22 | `feat/local-api` | **Done.** Expose bounded jobs through a local REST API and Python and JavaScript clients. |
 | P23 | `feat/dashboard` | Run jobs and inspect results in a local dashboard. |
 | P24 | `perf/web-benchmarks` | Measure equivalent extraction methods with offline correctness checks and publish raw data. |
 

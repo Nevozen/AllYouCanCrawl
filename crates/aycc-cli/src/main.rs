@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use aycc_sources::jeddah;
 use export::Format;
 
+mod api;
 mod crawl;
 mod export;
 mod web_export;
@@ -16,6 +17,7 @@ const HELP: &str = "AllYouCanCrawl - structured records from authorized sources
 Usage: aycc forecast --source fixture --format <json|csv>
        aycc forecast --source live --format <json|csv>
        aycc crawl <URL> [options]    See aycc crawl --help
+       aycc serve [options]          See aycc serve --help
        aycc --help | --version
 
 Forecast:
@@ -58,7 +60,7 @@ fn parse_command() -> Result<Command, &'static str> {
             }
         }
         ["forecast", ..] => Err("forecast requires --source and --format"),
-        _ => Err("expected forecast, --help or --version"),
+        _ => Err("expected forecast, crawl, serve, --help or --version"),
     }
 }
 
@@ -75,8 +77,10 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
 }
 
 fn main() -> ExitCode {
-    if env::args_os().nth(1).as_deref() == Some(OsStr::new("crawl")) {
-        return crawl::command();
+    match env::args_os().nth(1).as_deref() {
+        Some(name) if name == OsStr::new("crawl") => return crawl::command(),
+        Some(name) if name == OsStr::new("serve") => return api::command(),
+        _ => {}
     }
     let command = match parse_command() {
         Ok(command) => command,

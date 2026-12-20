@@ -8,4 +8,5 @@
 *.rs text eol=lf
 *.toml text eol=lf
 *.html text eol=lf
+*.mjs text eol=lf
 Cargo.lock text eol=lf

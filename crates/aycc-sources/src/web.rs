@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
 use aycc_core::{Limits, Resource, Usage};
-use aycc_engine::web::{Document, Failure, Frontier, Session, target};
+pub use aycc_engine::web::Failure;
+use aycc_engine::web::{Document, Frontier, Session, target};
 use aycc_store::snapshots::Snapshots;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
