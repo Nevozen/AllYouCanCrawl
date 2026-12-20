@@ -26,6 +26,14 @@ The synthetic capture instant is 2026-12-20T00:00:00+03:00. The replay clock is 
 
 After `cargo fetch --locked`, run `cargo test --frozen -p aycc-sources --test jeddah`. The tests compare the normalized days against the unchanged CSV and mutate only the JSON input in memory. See [the fixture decision](decisions/0002-jeddah-replay.md) for the validation boundary.
 
+## Authorized live input
+
+Use `aycc forecast --source live --format json` or `--format csv` only with [authorized access](https://docs.meteoblue.com/en/weather-apis/forecast-api/overview). Supply `METEOBLUE_API_KEY` via the process environment. The command consumes quota and never retries or falls back to a fixture. It requires a public IPv4 route and the system TLS trust store.
+
+`captured_at` is the retrieval instant and `model_updated_at` is the provider update in UTC. Dates start today in Asia/Riyadh. Live records contain `predictability_class` (integer 0 through 5), **not** `predictability_icons`, plus `predictability_percent` only where reported. This distinction is also represented by the Rust `Predictability` enum. See [the basic-day decision](decisions/0004-basic-day.md).
+
+**Pending:** no authorized, time-matched live response and seven-day view were available for comparison. Compare the same station, local dates and model issuance before asserting icon mapping or rounding. Keep raw responses and keys out of reports. CI uses a loopback mock only.
+
 ## Contract and tests
 
 - Normalize records to date, high_c, low_c and predictability_icons. Include optional predictability_percent only when actually reported. Add source, source mode, location, zone and capture time as metadata where known.

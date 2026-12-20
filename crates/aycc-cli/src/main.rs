@@ -11,10 +11,12 @@ mod export;
 const HELP: &str = "AllYouCanCrawl - structured records from authorized sources
 
 Usage: aycc forecast --source fixture --format <json|csv>
+       aycc forecast --source live --format <json|csv>
        aycc --help | --version
 
 Forecast:
   --source fixture  Replay seven synthetic Jeddah airport days offline (not live)
+  --source live     Request authorized meteoblue basic-day data using METEOBLUE_API_KEY
   --format FORMAT   Write JSON or CSV to stdout: json, csv
 
 Options:
@@ -24,7 +26,8 @@ Options:
 enum Command {
     Help,
     Version,
-    Forecast(Format),
+    Fixture(Format),
+    Live(Format),
 }
 
 fn parse_command() -> Result<Command, &'static str> {
@@ -37,13 +40,20 @@ fn parse_command() -> Result<Command, &'static str> {
     match args.as_slice() {
         ["-h" | "--help"] | ["forecast", "-h" | "--help"] => Ok(Command::Help),
         ["-V" | "--version"] => Ok(Command::Version),
-        ["forecast", "--source", "fixture", "--format", format]
-        | ["forecast", "--format", format, "--source", "fixture"] => match *format {
-            "json" => Ok(Command::Forecast(Format::Json)),
-            "csv" => Ok(Command::Forecast(Format::Csv)),
-            _ => Err("expected --format json or --format csv"),
-        },
-        ["forecast", ..] => Err("forecast requires --source fixture and --format json or csv"),
+        ["forecast", "--source", source, "--format", format]
+        | ["forecast", "--format", format, "--source", source] => {
+            let format = match *format {
+                "json" => Format::Json,
+                "csv" => Format::Csv,
+                _ => return Err("expected --format json or --format csv"),
+            };
+            match *source {
+                "fixture" => Ok(Command::Fixture(format)),
+                "live" => Ok(Command::Live(format)),
+                _ => Err("expected --source fixture or --source live"),
+            }
+        }
+        ["forecast", ..] => Err("forecast requires --source and --format"),
         _ => Err("expected forecast, --help or --version"),
     }
 }
@@ -53,7 +63,8 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
     match command {
         Command::Help => writeln!(out, "{HELP}")?,
         Command::Version => writeln!(out, "aycc {}", aycc_core::VERSION)?,
-        Command::Forecast(format) => export::write(&jeddah::fixture()?, format, &mut out)?,
+        Command::Fixture(format) => export::write(&jeddah::fixture()?, format, &mut out)?,
+        Command::Live(format) => export::write(&jeddah::live()?, format, &mut out)?,
     }
     out.flush()?;
     Ok(())

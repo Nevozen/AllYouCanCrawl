@@ -1,4 +1,4 @@
-//! Offline, synthetic basic-day replay. No live provider mapping is implied.
+//! Jeddah daily forecasts. Keep the synthetic replay and live input distinct.
 
 use std::fmt;
 use std::time::{Duration, SystemTime};
@@ -7,6 +7,12 @@ use aycc_core::{Batch, FieldError, Job, Limits, Schema, Source, SourceMode, Usag
 use chrono::{DateTime, Days, NaiveDate};
 use serde::{Deserialize, Serialize};
 
+mod live;
+pub use live::live;
+
+const STATION: &str = "Jeddah King Abdul Aziz International Airport";
+const STATION_ID: u32 = 6300018;
+const ZONE: &str = "Asia/Riyadh";
 const DAYS: usize = 7;
 const FIXTURE: &[u8] = include_bytes!("../../../tests/fixtures/jeddah/basic-day.json");
 const REPLAY_AT: &str = "2026-12-19T21:15:00Z";
@@ -22,7 +28,16 @@ pub struct Forecast {
     pub location_id: u32,
     pub location: String,
     pub time_zone: String,
+    pub model_updated_at: Option<DateTime<chrono::Utc>>,
     pub days: Batch<Day>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub enum Predictability {
+    #[serde(rename = "predictability_icons")]
+    Icons(u8),
+    #[serde(rename = "predictability_class")]
+    Class(u8),
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -30,13 +45,18 @@ pub struct Day {
     pub date: NaiveDate,
     pub high_c: f64,
     pub low_c: f64,
-    pub predictability_icons: u8,
+    #[serde(flatten)]
+    pub predictability: Predictability,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub predictability_percent: Option<f64>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
+    MissingKey,
+    Timeout(Usage),
+    Transport(Usage),
+    Status(u16, Usage),
     Malformed(Usage),
     InvalidMetadata { field: &'static str, usage: Usage },
     Stale(Usage),
@@ -46,11 +66,13 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Malformed(_) => {
-                f.write_str("expected a basic-day fixture with seven aligned days")
-            }
-            Self::InvalidMetadata { field, .. } => write!(f, "invalid fixture metadata: {field}"),
-            Self::Stale(_) => f.write_str("fixture was captured before the local replay date"),
+            Self::MissingKey => f.write_str("live mode requires METEOBLUE_API_KEY"),
+            Self::Timeout(_) => f.write_str("forecast request timed out"),
+            Self::Transport(_) => f.write_str("forecast request failed"),
+            Self::Status(status, _) => write!(f, "forecast request returned HTTP {status}"),
+            Self::Malformed(_) => f.write_str("expected seven aligned basic-day records"),
+            Self::InvalidMetadata { field, .. } => write!(f, "invalid forecast metadata: {field}"),
+            Self::Stale(_) => f.write_str("stale forecast"),
             Self::Validation(error) => error.fmt(f),
         }
     }
@@ -88,13 +110,14 @@ struct Columns {
     time: [String; DAYS],
     temperature_max: [Option<f64>; DAYS],
     temperature_min: [Option<f64>; DAYS],
-    predictability_class: [Option<u8>; DAYS],
+    predictability_class: [Option<f64>; DAYS],
     predictability_percent: Option<[Option<f64>; DAYS]>,
 }
 
 struct DailySchema {
     start: NaiveDate,
     columns: Columns,
+    mode: SourceMode,
 }
 
 impl Schema for DailySchema {
@@ -116,9 +139,18 @@ impl Schema for DailySchema {
             return Err(FieldError::Invalid("temperature_max/temperature_min"));
         }
         let class = required("predictability_class", data.predictability_class[index])?;
-        if !(1..=5).contains(&class) {
+        if !(0.0..=5.0).contains(&class) || class.fract() != 0.0 {
             return Err(FieldError::Invalid("predictability_class"));
         }
+        let class = class as u8;
+        let predictability = match self.mode {
+            SourceMode::Fixture => Predictability::Icons(
+                class
+                    .checked_sub(1)
+                    .ok_or(FieldError::Invalid("predictability_class"))?,
+            ),
+            _ => Predictability::Class(class),
+        };
         let percent = data.predictability_percent.as_ref().and_then(|p| p[index]);
         if percent.is_some_and(|p| !(0.0..=100.0).contains(&p)) {
             return Err(FieldError::Invalid("predictability_percent"));
@@ -127,8 +159,7 @@ impl Schema for DailySchema {
             date,
             high_c,
             low_c,
-            // Only the synthetic fixture defines this 1..=5 to 0..=4 mapping.
-            predictability_icons: class - 1,
+            predictability,
             predictability_percent: percent,
         })
     }
@@ -149,10 +180,10 @@ pub fn parse_fixture(input: &[u8], as_of: &str) -> Result<Forecast, Error> {
     let sample: Fixture = serde_json::from_slice(input).map_err(|_| Error::Malformed(usage))?;
     let meta = sample.metadata;
     let invalid = |field| Error::InvalidMetadata { field, usage };
-    if meta.location_id != 6300018 || meta.name != "Jeddah King Abdul Aziz International Airport" {
+    if meta.location_id != STATION_ID || meta.name != STATION {
         return Err(invalid("location"));
     }
-    if meta.timezone != "Asia/Riyadh" {
+    if meta.timezone != ZONE {
         return Err(invalid("timezone"));
     }
     if sample.units.temperature != "C" {
@@ -174,24 +205,37 @@ pub fn parse_fixture(input: &[u8], as_of: &str) -> Result<Forecast, Error> {
         .checked_add(Duration::new(seconds, captured.timestamp_subsec_nanos()))
         .ok_or_else(|| invalid("captured_at"))?;
 
+    let schema = DailySchema {
+        start,
+        columns: sample.data_day,
+        mode: SourceMode::Fixture,
+    };
+    validate(schema, captured_at, None, OFFLINE, usage)
+}
+
+fn validate(
+    schema: DailySchema,
+    captured_at: SystemTime,
+    model_updated_at: Option<DateTime<chrono::Utc>>,
+    limits: Limits,
+    usage: Usage,
+) -> Result<Forecast, Error> {
     let job = Job {
         source: Source {
             id: "meteoblue".into(),
-            mode: SourceMode::Fixture,
+            mode: schema.mode,
         },
-        schema: DailySchema {
-            start,
-            columns: sample.data_day,
-        },
-        limits: OFFLINE,
+        schema,
+        limits,
     };
     let days = job
         .validate(0..DAYS, Some(captured_at), usage)
         .map_err(Error::Validation)?;
     Ok(Forecast {
-        location_id: meta.location_id,
-        location: meta.name,
-        time_zone: meta.timezone,
+        location_id: STATION_ID,
+        location: STATION.into(),
+        time_zone: ZONE.into(),
+        model_updated_at,
         days,
     })
 }
