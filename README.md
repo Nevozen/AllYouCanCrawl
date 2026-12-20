@@ -37,7 +37,10 @@ cargo run --quiet --frozen -- crawl https://store.example/menu/ --input tests/fi
 
 ```sh
 cargo run --quiet --frozen -- crawl https://store.example/ --input tests/fixtures/web/menu.json --prompt "Ambil semua nama produk, harga dan ketersediaan stok"
+cargo run --quiet --frozen -- crawl https://store.example/ --input tests/fixtures/web/shop.html --fields name,price --format csv
 ```
+
+Use `--format json|csv|jsonl|markdown|sqlite` and `--output FILE` to [export web records](docs/decisions/0009-web-exports.md) to a new file. SQLite requires a file.
 
 ## Forecasts
 

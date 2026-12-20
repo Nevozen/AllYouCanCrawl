@@ -63,6 +63,17 @@ aycc crawl https://store.example/ --input tests/fixtures/web/shop.html --prompt 
 
 Unknown vocabulary, missing required values and ambiguous nested keys fail. Use `--items` to select a collection, or replace the prompt with explicit fields or selectors. Text from the source never becomes a prompt or changes crawl options.
 
+## Export web records
+
+```sh
+aycc crawl https://store.example/ --input tests/fixtures/web/shop.html --fields name,price --format csv --output menu.csv
+aycc crawl https://store.example/ --input tests/fixtures/web/menu.json --infer --format jsonl
+aycc crawl https://store.example/ --input tests/fixtures/web/menu.json --infer --format markdown
+aycc crawl https://store.example/ --input tests/fixtures/web/menu.json --infer --format sqlite --output menu.sqlite
+```
+
+Default JSON retains the complete report. All formats preserve the ordering and origin of each row. A named output must be new and its parent directory must exist. Use JSON, JSONL or SQLite for exact types. See [the export contract](decisions/0009-web-exports.md) for table escaping, metadata and SQL.
+
 ## Conditional refresh
 
 ```sh

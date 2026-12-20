@@ -1,12 +1,14 @@
 use std::env;
 use std::fs::File;
-use std::io::{self, Read, Write};
+use std::io::Read;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
 use aycc_sources::web;
 use clap::{Parser, error::ErrorKind};
+
+use crate::web_export::{self, Format};
 
 #[derive(Parser)]
 #[command(
@@ -19,6 +21,12 @@ struct Args {
     /// Read permitted HTML, JSON or plain text instead of using the network
     #[arg(long)]
     input: Option<PathBuf>,
+    /// Export format; SQLite requires --output
+    #[arg(long, value_enum, default_value = "json")]
+    format: Format,
+    /// Write to a new file instead of stdout; never overwrite an existing file
+    #[arg(short, long)]
+    output: Option<PathBuf>,
     /// Revalidate permitted public snapshots before reusing their bodies
     #[arg(long, conflicts_with_all = ["input", "render"])]
     incremental: bool,
@@ -90,6 +98,18 @@ pub fn command() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if matches!(args.format, Format::Sqlite) && args.output.is_none() {
+        eprintln!("error: SQLite requires --output");
+        return ExitCode::from(2);
+    }
+    if args
+        .output
+        .as_ref()
+        .is_some_and(|path| path.try_exists().unwrap_or(true))
+    {
+        eprintln!("error: output path exists or is inaccessible");
+        return ExitCode::FAILURE;
+    }
     let mut request = match web::Request::new(&args.url) {
         Ok(request) => request,
         Err(e) => {
@@ -166,11 +186,8 @@ pub fn command() -> ExitCode {
     };
     match result {
         Ok(report) => {
-            let mut out = io::stdout().lock();
-            if serde_json::to_writer(&mut out, &report).is_err()
-                || writeln!(out).and_then(|_| out.flush()).is_err()
-            {
-                eprintln!("error: could not write report");
+            if web_export::write(&report, args.format, args.output.as_deref()).is_err() {
+                eprintln!("error: could not export report; check format limits and destination");
                 return ExitCode::FAILURE;
             }
             ExitCode::SUCCESS
