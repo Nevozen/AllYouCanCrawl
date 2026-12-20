@@ -6,3 +6,6 @@ publish.workspace = true
 
 [dependencies]
 aycc-core.workspace = true
+robotstxt = "0.3"
+ureq.workspace = true
+url.workspace = true

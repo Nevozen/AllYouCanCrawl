@@ -15,5 +15,19 @@ Each row is one independently deliverable PR. Mark a row **Done** in its own PR 
 | P08 | `perf/incremental-fetch` | **Done.** Measure conditional refresh against controlled update rates. Prove changed records remain fresh. |
 | P09 | `feat/adaptive-execution` | **Done.** Choose the lowest-cost permitted method that passes schema checks. Report fallback reasons. |
 | P10 | `perf/regression-checks` | **Done.** Establish variance on stable hardware and add a regression check with reruns and a correctness gate. |
+| P11 | `feat/url-input` | **Done.** Accept one public HTTPS seed, check robots and enforce request, body and time limits. |
+| P12 | `feat/html-records` | Extract text, tables, images and metadata from static HTML; replay local input offline. |
+| P13 | `feat/link-discovery` | Traverse bounded same-origin links once in deterministic order. |
+| P14 | `feat/selectors` | Select rows and fields with CSS and XPath without writing Rust. |
+| P15 | `feat/json-records` | Extract records from documented JSON responses. |
+| P16 | `feat/pagination` | Follow next pages and cursor tokens under the original limits. |
+| P17 | `feat/rendering` | Offer opt-in isolated JavaScript rendering without unconstrained browser traffic. |
+| P18 | `feat/schema-detection` | Detect record shapes, field types and missing values. |
+| P19 | `feat/language-extraction` | Translate natural-language extraction requests to explicit fields. |
+| P20 | `feat/persistent-refresh` | Persist permitted validators and revalidate pages before reusing data. |
+| P21 | `feat/web-export` | Export validated web records as JSON, CSV, JSONL, Markdown and SQLite. |
+| P22 | `feat/local-api` | Expose bounded jobs through a local REST API and Python and JavaScript clients. |
+| P23 | `feat/dashboard` | Run jobs and inspect results in a local dashboard. |
+| P24 | `perf/web-benchmarks` | Measure equivalent extraction methods with offline correctness checks and publish raw data. |
 
 Dependencies run top to bottom. Track specific bottlenecks discovered during P07 as separate PRs. Avoid opening placeholder implementation branches before their work starts.

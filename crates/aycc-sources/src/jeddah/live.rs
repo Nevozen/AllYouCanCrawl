@@ -1,9 +1,9 @@
 use std::env;
 use std::io::{ErrorKind, Read};
-use std::net::IpAddr;
 use std::time::{Duration, Instant, SystemTime};
 
 use aycc_core::{Limits, SourceMode, Usage};
+use aycc_engine::web::public_address;
 use chrono::{DateTime, FixedOffset, NaiveDateTime, Utc};
 use serde::Deserialize;
 use ureq::Agent;
@@ -25,21 +25,6 @@ const LIMITS: Limits = Limits {
 
 #[derive(Debug)]
 struct ProviderDns;
-
-fn public_address(ip: IpAddr) -> bool {
-    let IpAddr::V4(ip) = ip else { return false };
-    let [a, b, c, _] = ip.octets();
-    a != 0
-        && a < 224
-        && !ip.is_private()
-        && !ip.is_loopback()
-        && !ip.is_link_local()
-        && !ip.is_documentation()
-        && !matches!(
-            (a, b, c),
-            (100, 64..=127, _) | (198, 18..=19, _) | (192, 0, 0)
-        )
-}
 
 impl Resolver for ProviderDns {
     fn resolve(

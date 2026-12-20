@@ -1,0 +1,1 @@
+- Added `aycc crawl URL` for bounded public HTTPS metadata and robots checks.

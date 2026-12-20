@@ -1,17 +1,20 @@
 use std::env;
 use std::error::Error;
+use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
 use aycc_sources::jeddah;
 use export::Format;
 
+mod crawl;
 mod export;
 
 const HELP: &str = "AllYouCanCrawl - structured records from authorized sources
 
 Usage: aycc forecast --source fixture --format <json|csv>
        aycc forecast --source live --format <json|csv>
+       aycc crawl <URL> [options]    See aycc crawl --help
        aycc --help | --version
 
 Forecast:
@@ -71,6 +74,9 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
 }
 
 fn main() -> ExitCode {
+    if env::args_os().nth(1).as_deref() == Some(OsStr::new("crawl")) {
+        return crawl::command();
+    }
     let command = match parse_command() {
         Ok(command) => command,
         Err(reason) => {

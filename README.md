@@ -1,6 +1,6 @@
 # AllYouCanCrawl
 
-A planned Rust crawler for repeatable, resource-aware extraction from authorized sources. CLI name: `aycc`.
+A Rust crawler for repeatable, resource-aware extraction from authorized sources. CLI name: `aycc`.
 
 **Status** • `aycc` exports a [Jeddah airport forecast](docs/JEDDAH.md) as JSON or CSV. The fixture is a synthetic offline replay for 2026-12-20 through 2026-12-26. Live mode is opt-in and requires authorized meteoblue basic-day access.
 
@@ -12,9 +12,22 @@ Install Rust stable. From the repository root:
 cargo fetch --locked
 cargo run --quiet --frozen -- --help
 cargo run --quiet --frozen -- --version
+cargo run --quiet --frozen -- crawl --help
 cargo run --quiet --frozen -- forecast --source fixture --format json
 cargo run --quiet --frozen -- forecast --source fixture --format csv
 ```
+
+## Crawl a website
+
+For a public HTTPS page you have permission to access, replace the example URL:
+
+```sh
+cargo run --quiet --frozen -- crawl https://example.org/ --max-bytes 4194304 --timeout 30
+```
+
+The JSON report includes source mode, per-page URL without query or fragment, capture time, media type, body size and total usage. The initial URL probe returns page metadata, not a raw response dump. The [web access policy](docs/decisions/0007-web-access.md) applies before fetching a page. A denied request or exhausted budget exits nonzero with diagnostics on stderr, not partial results. Never put credentials in URLs.
+
+## Forecasts
 
 Both forecast options are required. JSON has a `records` array; CSV includes provenance on each row. See [the fixture export contract](docs/decisions/0003-forecast-export.md).
 

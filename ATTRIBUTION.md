@@ -7,3 +7,5 @@ The source adapter and CLI use [Chrono](https://crates.io/crates/chrono), [Serde
 Before importing code, assets or datasets, record the source URL, exact revision, files, license, modifications and notices. Check the license at the chosen revision. Preserve all required notices. Recheck the terms before distributing any provider data.
 
 The owner has not selected an outbound license. Do not imply this starter grants an open-source license or choose one silently. Review licensing before public distribution.
+
+Web commands use [clap](https://crates.io/crates/clap), [url](https://crates.io/crates/url) and [ureq](https://crates.io/crates/ureq) (MIT or Apache-2.0) and [robotstxt](https://crates.io/crates/robotstxt) (Apache-2.0) via Cargo.
