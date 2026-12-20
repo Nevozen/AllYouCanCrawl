@@ -71,6 +71,14 @@ impl Local {
     pub fn requests(&self) -> u64 {
         self.server.state.requests.load(Ordering::Relaxed)
     }
+
+    pub fn traffic(&self) -> (u64, u64) {
+        let state = &self.server.state;
+        (
+            state.sent.load(Ordering::Relaxed),
+            state.received.load(Ordering::Relaxed),
+        )
+    }
 }
 
 impl Transport for Local {
@@ -105,6 +113,8 @@ impl Transport for Local {
 #[derive(Default)]
 struct State {
     requests: AtomicU64,
+    sent: AtomicU64,
+    received: AtomicU64,
     stop: AtomicBool,
 }
 
@@ -138,6 +148,7 @@ fn serve(
         if socket.read_line(&mut line)? == 0 {
             break;
         }
+        let mut sent = line.len();
         let page = line
             .split_whitespace()
             .nth(1)
@@ -149,6 +160,7 @@ fn serve(
             if socket.read_line(&mut line)? == 0 {
                 return Ok(());
             }
+            sent += line.len();
             if line == "\r\n" {
                 break;
             }
@@ -170,6 +182,10 @@ fn serve(
             "HTTP/1.1 {status} Test\r\n{redirect}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
         );
+        state.sent.fetch_add(sent as u64, Ordering::Relaxed);
+        state
+            .received
+            .fetch_add(response.len() as u64, Ordering::Relaxed);
         socket.get_mut().write_all(response.as_bytes())?;
     }
     Ok(())

@@ -55,6 +55,8 @@ fn both_transports_validate_the_same_distinct_records_and_fetch_each_page_once()
             (0..3).map(|i| pages(i).1.len() as u64).sum::<u64>()
         );
         assert_eq!(batch.usage.peak_concurrency, 1);
+        let (sent, received) = site.traffic();
+        assert!(sent > 0 && received > batch.usage.bytes);
     }
 }
 
