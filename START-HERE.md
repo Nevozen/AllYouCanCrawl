@@ -4,7 +4,7 @@ Paket ini untuk root repo AllYouCanCrawl. Repo tujuan harus milikmu atau repo ya
 
 ## Jika repo sudah berisi fondasi
 
-Tidak perlu menyalin ZIP lagi. Dari root clone, jalankan `python tools/dev/verify.py` dengan Python 3.10+ dan ikuti [konfigurasi GitHub](docs/GITHUB.md) sebelum mengirim PR. Lanjutkan dari tugas pertama yang belum selesai di [roadmap](ROADMAP.md).
+Tidak perlu menyalin ZIP lagi. Siapkan Python 3.10+ dan Rust stable dengan rustfmt serta Clippy. Dari root clone, jalankan `cargo fetch --locked`, lalu `python tools/dev/verify.py`. Ikuti [konfigurasi GitHub](docs/GITHUB.md) sebelum mengirim PR. Lanjutkan dari tugas pertama yang belum selesai di [roadmap](ROADMAP.md).
 
 ## Pemasangan satu kali di repo baru
 

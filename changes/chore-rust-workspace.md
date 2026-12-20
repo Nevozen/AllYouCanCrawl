@@ -1,0 +1,1 @@
+- Added the `aycc` command with help, version and exit code 2 for usage errors.
