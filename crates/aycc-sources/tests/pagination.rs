@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use aycc_core::{FieldError, Job, Limits, Resource, Source, SourceMode};
+use aycc_engine::adaptive::{self, Reason};
 use aycc_engine::{Allowance, Failure, Response, crawl};
 use aycc_sources::catalog::{Catalog, Item};
 use aycc_store::{Cache, Conditional, Reply};
@@ -36,6 +37,56 @@ fn pages(id: u32) -> (u16, String) {
         _ => return (404, "not found".into()),
     };
     (200, body.into())
+}
+
+#[test]
+fn cheaper_catalog_fails_validation_before_the_complete_method_is_selected() {
+    let mut minimal = Local::new(Method::Minimal, |_| {
+        (200, r#"{"items":[{"id":9}],"next":[]}"#.into())
+    })
+    .unwrap();
+    let mut spider = Local::new(Method::Spider, pages).unwrap();
+    let mut task = job();
+    task.limits.max_requests = 4;
+    let source = task.source.clone();
+    let selected = adaptive::execute(
+        task,
+        &mut [
+            adaptive::Method {
+                source: &source,
+                cost: 3,
+                permitted: true,
+                transport: &mut spider,
+            },
+            adaptive::Method {
+                source: &source,
+                cost: 1,
+                permitted: true,
+                transport: &mut minimal,
+            },
+        ],
+        0,
+        2,
+        3,
+    )
+    .unwrap();
+    assert_eq!(selected.method, 0);
+    assert_eq!(selected.batch.records.len(), 3);
+    assert_eq!(selected.batch.provenance.source, source);
+    assert_eq!(selected.batch.usage.requests, 4);
+    assert_eq!(
+        selected.batch.usage.bytes,
+        minimal.payload() + spider.payload()
+    );
+    assert_eq!(selected.rejections.len(), 1);
+    assert_eq!(selected.rejections[0].method, 1);
+    assert_eq!(
+        selected.rejections[0].reason,
+        Reason::Failed {
+            page: 0,
+            reason: Failure::InvalidRow(1, FieldError::Missing("quantity")),
+        }
+    );
 }
 
 #[test]

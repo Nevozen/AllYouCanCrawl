@@ -31,3 +31,11 @@ Start with CLI and fixtures. Evaluate Spider as a library against a minimal HTTP
 ## Paginated jobs
 
 `aycc_engine::crawl` accepts a `Job`, a preauthorized `Transport`, a first page number and a depth cap. See [the catalog tests](crates/aycc-sources/tests/pagination.rs) and [the Spider evaluation](docs/decisions/0005-bounded-pagination.md). Network transports for this experiment are confined to the test harness; the CLI accepts no arbitrary destinations.
+
+## Adaptive execution
+
+Use `aycc_engine::adaptive::execute` with a job, a list of permitted or excluded methods, the initial page, depth cap and expected number of distinct records. Each method identifies the same source and mode, an authorized transport and an estimated total cost in one caller-defined unit. Lower cost wins; ties keep input order. Cost is a ranking, not a promise of elapsed time. Caller policy, not page content, supplies these settings.
+
+All attempts use the same schema, start time and resource accounting. A malformed page, invalid field, conflicting record or wrong count allows another eligible method. No attempt contributes partial rows to the next. HTTP errors (including denial and throttling), transport failures and limits stop the job. A live job cannot select a fixture.
+
+`Selection` gives the original method index, validated batch with aggregate usage and ordered rejection reasons. `NoMatch` carries the reasons and usage without a batch. Use the indices to look up caller-owned method names; diagnostics contain no response bodies or destinations. See [policy and failure examples](crates/aycc-sources/tests/adaptive.rs) and [the two-adapter loopback case](crates/aycc-sources/tests/pagination.rs).
