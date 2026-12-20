@@ -9,6 +9,7 @@ use export::Format;
 
 mod crawl;
 mod export;
+mod web_export;
 
 const HELP: &str = "AllYouCanCrawl - structured records from authorized sources
 

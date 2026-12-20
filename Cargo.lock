@@ -119,8 +119,10 @@ dependencies = [
  "chrono",
  "clap",
  "csv",
+ "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
