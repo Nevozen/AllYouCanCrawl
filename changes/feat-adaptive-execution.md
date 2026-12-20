@@ -1,0 +1,1 @@
+- Added cost-ordered selection of authorized paginated methods with shared limits and structured rejection reasons.

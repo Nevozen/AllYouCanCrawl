@@ -5,6 +5,8 @@ use std::time::{Duration, Instant};
 
 use aycc_core::{Batch, FieldError, Job, Provenance, Resource, Schema, Usage};
 
+pub mod adaptive;
+
 /// Page numbers, never destinations supplied by a response.
 pub struct Page<T> {
     pub rows: Vec<T>,
@@ -62,12 +64,32 @@ pub fn crawl<S: Paginated>(
 where
     S::Record: PartialEq,
 {
-    let start = Instant::now();
-    let mut usage = Usage::default();
+    traverse(
+        &job,
+        transport,
+        first,
+        max_depth,
+        Instant::now(),
+        Usage::default(),
+    )
+}
+
+fn traverse<S: Paginated>(
+    job: &Job<S>,
+    transport: &mut dyn Transport,
+    first: u32,
+    max_depth: u32,
+    start: Instant,
+    mut usage: Usage,
+) -> Result<Batch<S::Record>, Error>
+where
+    S::Record: PartialEq,
+{
     let mut queue = VecDeque::from([(first, 0)]);
     let mut scheduled = HashSet::from([first]);
     let mut records = BTreeMap::new();
     let limits = job.limits;
+    let page_budget = limits.max_requests.saturating_sub(usage.requests);
     while let Some((page, depth)) = queue.pop_front() {
         let error = |reason, usage| Error {
             page,
@@ -130,7 +152,7 @@ where
             if depth >= max_depth {
                 return Err(error(Failure::Depth, usage));
             }
-            if scheduled.len() as u64 > limits.max_requests {
+            if scheduled.len() as u64 > page_budget {
                 return Err(error(Failure::Limit(Resource::Requests), usage));
             }
             queue.push_back((next, depth + 1));
@@ -139,13 +161,21 @@ where
             return Err(error(Failure::Limit(Resource::Duration), usage));
         }
     }
+    let records = records.into_values().collect();
     usage.elapsed = start.elapsed();
+    if usage.elapsed > limits.max_duration {
+        return Err(Error {
+            page: first,
+            reason: Failure::Limit(Resource::Duration),
+            usage,
+        });
+    }
     Ok(Batch {
         provenance: Provenance {
-            source: job.source,
+            source: job.source.clone(),
             captured_at: None,
         },
-        records: records.into_values().collect(),
+        records,
         usage,
     })
 }
