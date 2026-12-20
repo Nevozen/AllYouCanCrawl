@@ -35,3 +35,15 @@ aycc crawl https://example.org/ --max-pages 10 --max-depth 2 --timeout 60
 The default is one page. A larger `--max-pages` enables breadth-first discovery for live jobs only. Choose an origin where you have permission to follow links. The page cap includes the seed (1 to 1000); the request cap adds one for robots. All pages share the body and time budgets. The seed is depth 0; default depth is 4.
 
 Resolve links against the document base, drop fragments, keep distinct queries and ignore downloads, off-origin destinations, non-HTTPS schemes and `nofollow` links or pages. Each scheduled URL is checked against robots before fetching. `discovery_limited` indicates that eligible links lay beyond the requested page or depth scope. A transport, robots, HTTP or extraction error fails the job instead of exporting a prefix.
+
+## Pagination
+
+Use `--next` with at least two live pages to follow just one continuation per page, not every link. The same limits and `discovery_limited` apply. Each step costs one level of depth. These are example URL shapes, not working endpoints:
+
+```sh
+aycc crawl https://store.example/list --next 'a[rel=next]' --max-pages 5
+aycc crawl https://store.example/api --items /items --next /next_url --max-pages 5
+aycc crawl https://store.example/api --items /items --next /next_cursor --cursor-param after --max-pages 5
+```
+
+A CSS selector must match one link with an href or none (the last page). A JSON Pointer reads a relative or absolute HTTPS continuation, or an opaque string when `--cursor-param` is supplied. A null or empty string ends JSON pagination. A missing pointer, duplicate page, disallowed destination or ambiguous link fails the job. The cursor replaces a single query parameter and never changes the destination. Select only the record array if the envelope contains private state.

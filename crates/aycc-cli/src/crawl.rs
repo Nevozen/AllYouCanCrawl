@@ -40,6 +40,12 @@ struct Args {
     /// Follow internal links up to this many pages, including the seed
     #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=1000))]
     max_pages: u32,
+    /// Follow only this CSS next link or JSON Pointer to a next URL
+    #[arg(long, conflicts_with = "input")]
+    next: Option<String>,
+    /// Place the JSON next value into this query parameter instead of using a URL
+    #[arg(long, requires = "next")]
+    cursor_param: Option<String>,
     /// Maximum link distance from the seed
     #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u32).range(0..=1000))]
     max_depth: u32,
@@ -92,6 +98,14 @@ pub fn command() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    request.pagination =
+        match web::Pagination::new(args.next.as_deref(), args.cursor_param.as_deref()) {
+            Ok(pagination) => pagination,
+            Err(error) => {
+                eprintln!("error: {error}");
+                return ExitCode::from(2);
+            }
+        };
     request.max_bytes = args.max_bytes;
     request.max_pages = args.max_pages as usize;
     request.max_depth = args.max_depth;

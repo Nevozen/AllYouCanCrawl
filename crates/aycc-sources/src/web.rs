@@ -12,8 +12,10 @@ use url::Url;
 
 mod html;
 mod json;
+mod pagination;
 mod selectors;
 pub use json::Projection;
+pub use pagination::Pagination;
 pub use selectors::Selection;
 #[cfg(test)]
 mod tests;
@@ -25,6 +27,7 @@ pub struct Request {
     pub max_pages: usize,
     pub selection: Selection,
     pub projection: Projection,
+    pub pagination: Pagination,
     pub max_depth: u32,
     pub max_bytes: u64,
     pub timeout: Duration,
@@ -37,6 +40,7 @@ impl Request {
             max_pages: 1,
             selection: Selection::default(),
             projection: Projection::default(),
+            pagination: Pagination::default(),
             max_depth: 4,
             max_bytes: 4 * 1024 * 1024,
             timeout: Duration::from_secs(30),
@@ -101,12 +105,15 @@ fn extract(
     let records = match media_type {
         _ if is_json && request.selection.is_empty() => {
             let data = serde_json::from_str(raw).map_err(|_| Failure::Invalid("malformed JSON"))?;
+            if let Some((queue, depth)) = discovery {
+                request.pagination.json(&data, url, queue, depth)?;
+            }
             request.projection.rows(&data)?
         }
         "text/html" | "application/xhtml+xml" => {
             let doc = html::parse(raw)?;
             if let Some((queue, depth)) = discovery {
-                html::discover(&doc, url, queue, depth)?;
+                html::discover(&doc, url, queue, depth, &request.pagination)?;
             }
             if request.selection.is_empty() {
                 vec![html::overview(&doc, url)?]
@@ -114,7 +121,7 @@ fn extract(
                 request.selection.records(&doc, url)?
             }
         }
-        "text/plain" if request.selection.is_empty() => {
+        "text/plain" if request.selection.is_empty() && !request.pagination.explicit() => {
             vec![Record::from_iter([("text".into(), Value::from(raw))])]
         }
         _ => return Err(Failure::Invalid("unsupported content type")),
@@ -143,7 +150,7 @@ pub fn replay(request: &Request, media_type: &str, body: &[u8]) -> Result<Report
     if bytes > request.max_bytes.min(4 * 1024 * 1024) {
         return Err(error(Failure::Limit(Resource::Bytes)));
     }
-    if request.max_pages != 1 {
+    if request.max_pages != 1 || request.pagination.explicit() {
         return Err(error(Failure::Invalid("offline input is a single page")));
     }
     let page = extract(request, &request.seed, media_type, body, None, None).map_err(error)?;
@@ -165,9 +172,17 @@ fn collect(
     mut fetch: impl FnMut(&Url) -> Result<Document, Failure>,
 ) -> Result<(Vec<Page>, bool), Failure> {
     let mut queue = Frontier::new(&request.seed, request.max_pages, request.max_depth)?;
+    if request.pagination.explicit() && request.max_pages < 2 {
+        return Err(Failure::Invalid(
+            "pagination requires --max-pages of at least 2",
+        ));
+    }
     let mut pages = Vec::new();
     while let Some((url, depth)) = queue.pop() {
         let doc = fetch(&url)?;
+        if !doc.follow && request.pagination.explicit() {
+            return Err(Failure::Disallowed);
+        }
         let discovery = (request.max_pages > 1 && doc.follow).then_some((&mut queue, depth));
         pages.push(extract(
             request,

@@ -1,0 +1,1 @@
+- Added bounded next-link and cursor pagination for HTML and JSON jobs.

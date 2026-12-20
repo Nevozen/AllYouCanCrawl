@@ -20,7 +20,7 @@ Each row is one independently deliverable PR. Mark a row **Done** in its own PR 
 | P13 | `feat/link-discovery` | **Done.** Traverse bounded same-origin links once in deterministic order. |
 | P14 | `feat/selectors` | **Done.** Select rows and fields with CSS and XPath without writing Rust. |
 | P15 | `feat/json-records` | **Done.** Extract records from documented JSON responses. |
-| P16 | `feat/pagination` | Follow next pages and cursor tokens under the original limits. |
+| P16 | `feat/pagination` | **Done.** Follow next pages and cursor tokens under the original limits. |
 | P17 | `feat/rendering` | Offer opt-in isolated JavaScript rendering without unconstrained browser traffic. |
 | P18 | `feat/schema-detection` | Detect record shapes, field types and missing values. |
 | P19 | `feat/language-extraction` | Translate natural-language extraction requests to explicit fields. |
