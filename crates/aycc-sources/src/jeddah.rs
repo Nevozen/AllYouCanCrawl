@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use aycc_core::{Batch, FieldError, Job, Limits, Schema, Source, SourceMode, Usage, required};
 use chrono::{DateTime, Days, NaiveDate};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 const DAYS: usize = 7;
 const FIXTURE: &[u8] = include_bytes!("../../../tests/fixtures/jeddah/basic-day.json");
@@ -25,12 +25,13 @@ pub struct Forecast {
     pub days: Batch<Day>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Serialize)]
 pub struct Day {
     pub date: NaiveDate,
     pub high_c: f64,
     pub low_c: f64,
     pub predictability_icons: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub predictability_percent: Option<f64>,
 }
 

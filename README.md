@@ -2,7 +2,7 @@
 
 A planned Rust crawler for repeatable, resource-aware extraction from authorized sources. CLI name: `aycc`.
 
-**Status** • `aycc-core` validates typed records and `aycc-sources` replays a [synthetic Jeddah forecast](docs/JEDDAH.md) offline. The `aycc` command supports help and version. Live sources are not implemented. No performance results are claimed.
+**Status** • `aycc` exports a [synthetic Jeddah airport forecast](docs/JEDDAH.md) as JSON or CSV. This is an offline replay for 2026-12-20 through 2026-12-26, not a current forecast. Live sources are not implemented. No performance results are claimed.
 
 ## Run the CLI
 
@@ -10,11 +10,15 @@ Install Rust stable. From the repository root:
 
 ```sh
 cargo fetch --locked
-cargo run --frozen -- --help
-cargo run --frozen -- --version
+cargo run --quiet --frozen -- --help
+cargo run --quiet --frozen -- --version
+cargo run --quiet --frozen -- forecast --source fixture --format json
+cargo run --quiet --frozen -- forecast --source fixture --format csv
 ```
 
-`aycc` writes help and version to stdout. Missing, unknown or extra arguments return exit code 2 with usage on stderr.
+Both forecast options are required. Each format identifies the fixture, station, time zone and synthetic capture instant. JSON has a `records` array; CSV includes provenance on each row. See [the export contract](docs/decisions/0003-forecast-export.md).
+
+`aycc` writes results to stdout and diagnostics to stderr. A usage error (including `--source live`) exits 2 without emitting data. A validation or output error exits 1. A successful command exits 0.
 
 ## Getting started
 
