@@ -69,6 +69,88 @@ fn link_scope_cycles_order_and_limits() {
 }
 
 #[test]
+fn next_links_skip_navigation_and_reject_ambiguous_or_external_continuations() {
+    let mut request = Request::new("https://shop.example/list").unwrap();
+    request.max_pages = 5;
+    request.pagination = Pagination::new(Some("a[rel=next]"), None).unwrap();
+    let (pages, limited) = collect(&request, |url| {
+        Ok(match url.query() {
+            None => page(r#"<a href="/other">ignored</a><a rel="next" href="?p=2">More</a>"#),
+            Some("p=2") => page("<h1>Last</h1>"),
+            _ => panic!("unexpected destination"),
+        })
+    })
+    .unwrap();
+    assert_eq!(pages.len(), 2);
+    assert!(!limited);
+    for html in [
+        r#"<a rel="next" href="//other.example/">"#,
+        r#"<a rel="next" href="/list">"#,
+        r#"<a rel="next" href="/1"></a><a rel="next" href="/2"></a>"#,
+    ] {
+        assert!(collect(&request, |_| Ok(page(html))).is_err());
+    }
+}
+
+#[test]
+fn json_next_url_respects_the_page_cap_and_missing_is_not_the_end() {
+    let mut request = Request::new("https://shop.example/list").unwrap();
+    request.max_pages = 2;
+    request.pagination = Pagination::new(Some("/next"), None).unwrap();
+    let json = |s: &str| Document {
+        media_type: "application/json".into(),
+        ..page(s)
+    };
+    let (pages, limited) = collect(&request, |url| {
+        Ok(json(if url.query().is_none() {
+            r#"{"next":"?p=2"}"#
+        } else {
+            r#"{"next":"?p=3"}"#
+        }))
+    })
+    .unwrap();
+    assert_eq!(pages.len(), 2);
+    assert!(limited);
+    for body in [
+        r#"{"next":"https://other.example/list"}"#,
+        "{}",
+        r#"{"next":true}"#,
+    ] {
+        assert!(collect(&request, |_| Ok(json(body))).is_err());
+    }
+}
+
+#[test]
+fn cursor_is_a_single_query_value_and_does_not_leak_into_provenance() {
+    let mut request = Request::new("https://shop.example/list?lang=id&after=old").unwrap();
+    request.max_pages = 3;
+    request.projection = Projection::new(Some("/items"), &[]).unwrap();
+    request.pagination = Pagination::new(Some("/next"), Some("after")).unwrap();
+    let mut count = 0;
+    let (pages, limited) = collect(&request, |url| {
+        count += 1;
+        let next = if count == 1 {
+            Some("secret&extra=1")
+        } else {
+            assert_eq!(url.query(), Some("lang=id&after=secret%26extra%3D1"));
+            None
+        };
+        Ok(Document {
+            body: serde_json::json!({"items":[{"id":count}], "next":next})
+                .to_string()
+                .into_bytes(),
+            media_type: "application/json".into(),
+            follow: true,
+        })
+    })
+    .unwrap();
+    assert_eq!(count, 2);
+    assert!(!limited);
+    assert_eq!(pages[1].records[0]["id"], 2);
+    assert!(!serde_json::to_string(&pages).unwrap().contains("secret"));
+}
+
+#[test]
 fn later_page_failure_discards_the_entire_result() {
     let mut request = Request::new("https://shop.example/").unwrap();
     request.max_pages = 5;

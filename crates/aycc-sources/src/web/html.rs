@@ -3,7 +3,7 @@ use parsec::{Document, Kind, NodeId, css::SelectorList};
 use serde_json::json;
 use url::Url;
 
-use super::{Record, public_url};
+use super::{Pagination, Record, public_url};
 
 pub(super) fn select(doc: &Document, css: &str) -> Result<Vec<NodeId>, Failure> {
     Ok(SelectorList::parse(css)
@@ -106,16 +106,45 @@ pub(super) fn discover(
     url: &Url,
     queue: &mut Frontier,
     depth: u32,
+    pagination: &Pagination,
 ) -> Result<(), Failure> {
     for node in select(doc, "meta[name][content]")? {
         if attr(doc, node, "name").is_some_and(|name| {
             name.eq_ignore_ascii_case("robots") || name.eq_ignore_ascii_case("AllYouCanCrawl")
         }) && attr(doc, node, "content").is_some_and(nofollow)
         {
-            return Ok(());
+            return if pagination.explicit() {
+                Err(Failure::Disallowed)
+            } else {
+                Ok(())
+            };
         }
     }
     let base = base(doc, url)?;
+    match pagination {
+        Pagination::Next(css) => {
+            let mut links = css.select_iter(doc, doc.root());
+            let Some(link) = links.next() else {
+                return Ok(());
+            };
+            if links.next().is_some() {
+                return Err(Failure::Invalid("ambiguous next link"));
+            }
+            if attr(doc, link, "rel").is_some_and(nofollow) || attr(doc, link, "download").is_some()
+            {
+                return Err(Failure::Disallowed);
+            }
+            let href = attr(doc, link, "href")
+                .filter(|s| s.len() <= 4096 && !s.trim().is_empty())
+                .ok_or(Failure::Invalid("missing or invalid next link"))?;
+            let next = base
+                .join(href)
+                .map_err(|_| Failure::Invalid("invalid next link"))?;
+            return queue.paginate(&next, depth);
+        }
+        Pagination::Json { .. } => return Err(Failure::Invalid("expected JSON pagination")),
+        Pagination::Links => {}
+    }
     for link in select(doc, "a[href]:not([download]),area[href]")? {
         if !attr(doc, link, "rel").is_some_and(nofollow)
             && let Some(href) = attr(doc, link, "href")

@@ -49,6 +49,24 @@ impl Frontier {
         if url.origin() != self.origin || self.seen.contains(&url) {
             return;
         }
+        self.enqueue(url, depth);
+    }
+
+    /// An explicit continuation cannot be discarded like a navigation link:
+    /// a loop or change of origin would make a truncated collection look complete.
+    pub fn paginate(&mut self, url: &Url, depth: u32) -> Result<(), Failure> {
+        let url = target(url.as_str())?;
+        if url.origin() != self.origin {
+            return Err(Failure::Disallowed);
+        }
+        if self.seen.contains(&url) {
+            return Err(Failure::Invalid("pagination loop"));
+        }
+        self.enqueue(url, depth);
+        Ok(())
+    }
+
+    fn enqueue(&mut self, url: Url, depth: u32) {
         if depth >= self.max_depth || self.seen.len() >= self.max_pages {
             self.limited = true;
             return;
