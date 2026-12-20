@@ -44,6 +44,70 @@ fn crawl_help_and_bad_destinations_need_no_network() {
 }
 
 #[test]
+fn css_and_xpath_stay_aligned_with_each_product() {
+    let result = aycc(&[
+        "https://store.example/",
+        "--input",
+        SHOP,
+        "--row",
+        ".product",
+        "--css",
+        "name=.name",
+        "--xpath",
+        "price=number(.//span)",
+        "--css",
+        "link=a::attr(href)",
+    ]);
+    assert!(result.status.success(), "{result:?}");
+    let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    let rows = report["pages"][0]["records"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["name"], "Kopi Susu");
+    assert_eq!(rows[1]["price"], 12000.0);
+    assert_eq!(rows[0]["link"], "https://store.example/kopi");
+    let result = aycc(&[
+        "https://store.example/",
+        "--input",
+        SHOP,
+        "--row-xpath",
+        "//article",
+        "--xpath",
+        "sku=@data-id",
+        "--css",
+        "image=img::attr(src)",
+    ]);
+    assert_eq!(result.status.code(), Some(1));
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("row 2, column 1")
+    );
+}
+
+#[test]
+fn invalid_duplicate_and_ambiguous_fields_fail_closed() {
+    for flags in [
+        &["--css", "name=["][..],
+        &["--xpath", "price=//["],
+        &["--css", "x=h1", "--xpath", "x=//h2"],
+    ] {
+        let mut args = vec!["https://store.example/"];
+        args.extend(flags);
+        assert_eq!(aycc(&args).status.code(), Some(2));
+    }
+    let result = aycc(&[
+        "https://store.example/",
+        "--input",
+        SHOP,
+        "--css",
+        "name=.name",
+    ]);
+    assert_eq!(result.status.code(), Some(1));
+    assert!(result.stdout.is_empty());
+}
+
+#[test]
 fn html_replay_is_deterministic_and_does_not_fetch_resources() {
     let args = ["https://store.example/menu/?query=marker", "--input", SHOP];
     let out = aycc(&args);

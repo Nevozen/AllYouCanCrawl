@@ -19,6 +19,18 @@ struct Args {
     /// Read permitted HTML or plain text from a file instead of the network
     #[arg(long)]
     input: Option<PathBuf>,
+    /// CSS selector for repeated row elements
+    #[arg(long, alias = "selector", conflicts_with = "row_xpath")]
+    row: Option<String>,
+    /// XPath for repeated row elements
+    #[arg(long)]
+    row_xpath: Option<String>,
+    /// Required field: name=CSS, optionally ending in ::attr(key)
+    #[arg(long, value_name = "NAME=CSS")]
+    css: Vec<String>,
+    /// Required field: name=XPath, relative to each row
+    #[arg(long, value_name = "NAME=XPATH")]
+    xpath: Vec<String>,
     /// Follow internal links up to this many pages, including the seed
     #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=1000))]
     max_pages: u32,
@@ -52,6 +64,18 @@ pub fn command() -> ExitCode {
         Ok(request) => request,
         Err(e) => {
             eprintln!("error: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    request.selection = match web::Selection::compile(
+        args.row.as_deref(),
+        args.row_xpath.as_deref(),
+        &args.css,
+        &args.xpath,
+    ) {
+        Ok(selection) => selection,
+        Err(error) => {
+            eprintln!("error: {error}");
             return ExitCode::from(2);
         }
     };

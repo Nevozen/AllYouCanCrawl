@@ -25,6 +25,11 @@ const ROBOTS_LIMIT: u64 = 512 * 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Failure {
     Invalid(&'static str),
+    Field {
+        row: usize,
+        column: usize,
+        reason: &'static str,
+    },
     Limit(Resource),
     Status(u16),
     Transport,
@@ -35,6 +40,11 @@ impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Invalid(reason) => f.write_str(reason),
+            Self::Field {
+                row,
+                column,
+                reason,
+            } => write!(f, "row {row}, column {column}: {reason}"),
             Self::Limit(resource) => write!(f, "{resource:?} limit exceeded"),
             Self::Status(status) => write!(f, "HTTP {status}; stopped without retry"),
             Self::Transport => f.write_str("public HTTPS request failed"),

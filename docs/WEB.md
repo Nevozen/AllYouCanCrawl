@@ -6,6 +6,16 @@ HTML returns a title, description, language, normalized body text, HTTPS image r
 
 The 4 MiB per-input limit applies to imported files too. More than 100000 HTML nodes, unsupported media and invalid UTF-8 are errors, not empty successes.
 
+## HTML selectors
+
+```sh
+aycc crawl https://store.example/menu/ --input tests/fixtures/web/shop.html --row .product --css name=.name --xpath 'price=number(.//span)' --css 'link=a::attr(href)'
+```
+
+`--row` (CSS) or `--row-xpath` selects elements in document order. Without either, fields run once from the document root. Without fields each selected row becomes a text record. Repeat `--css name=selector` or `--xpath name=expression` for required columns. Use relative XPath such as `.//h2` or `@data-id` inside a row. `href` and `src` attribute selections resolve to public HTTPS URLs stripped of query and fragment. XPath scalars preserve numbers and booleans.
+
+The CLI parses selectors before fetching. Empty row sets, multiple nodes for a single field, missing required values, over 32 fields, over 10000 rows per page or more than 16 MiB of selected values per page are errors. Diagnostics count rows and columns starting at one, CSS columns first, then XPath.
+
 ## Link discovery
 
 ```sh

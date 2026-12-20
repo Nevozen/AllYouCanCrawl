@@ -1,0 +1,1 @@
+- Added row-scoped CSS and XPath extraction with explicit missing and ambiguous field errors.
