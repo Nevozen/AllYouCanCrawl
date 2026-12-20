@@ -1,4 +1,4 @@
-"""Measure the release catalog benchmark on loopback. Requires psutil."""
+"""Measure release workloads on loopback or offline. Requires psutil."""
 
 import argparse
 import csv
@@ -20,16 +20,16 @@ else:
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def build():
-    command = ["cargo", "build", "--frozen", "--release", "--bench", "catalog",
+def build(bench):
+    command = ["cargo", "build", "--frozen", "--release", "--bench", bench,
                "-p", "aycc-sources", "--message-format=json-render-diagnostics"]
     result = subprocess.run(command, cwd=ROOT, text=True, encoding="utf-8",
                             stdout=subprocess.PIPE, check=True)
     for line in result.stdout.splitlines():
         item = json.loads(line)
-        if item.get("target", {}).get("name") == "catalog" and item.get("executable"):
+        if item.get("target", {}).get("name") == bench and item.get("executable"):
             return item["executable"]
-    raise RuntimeError("Cargo did not produce a catalog benchmark")
+    raise RuntimeError("Cargo did not produce a benchmark worker")
 
 
 def runner_id(cpus):
@@ -60,8 +60,8 @@ def peak_bytes(process):
     return None
 
 
-def measure(binary, method, phase, pages, cpus):
-    args = [binary, "--measure", method, phase, str(pages)]
+def measure(binary, method, phase, units, cpus):
+    args = [binary, "--measure", method, phase, str(units)]
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as child:
         try:
             process = psutil.Process(child.pid)
@@ -90,7 +90,7 @@ def measure(binary, method, phase, pages, cpus):
     return {**json.loads(line), "cpu_s": elapsed_cpu, "peak_bytes": peak}
 
 
-def collect(binary, samples, pages, cpus, expected):
+def collect(binary, samples, units, cpus, expected):
     rows = []
     phases = {}
     for phase, method in expected:
@@ -98,7 +98,7 @@ def collect(binary, samples, pages, cpus, expected):
     for sample in range(1, samples + 1):
         for phase, methods in phases.items():
             for method in methods if sample % 2 else reversed(methods):
-                metrics = measure(binary, method, phase, pages, cpus)
+                metrics = measure(binary, method, phase, units, cpus)
                 reference = expected[phase, method]
                 row = {"sample": sample, "method": method, "phase": phase,
                        "corpus_sha256": reference["corpus_sha256"], **metrics}
@@ -124,7 +124,7 @@ def summarize(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--scenario", choices=["static", "refresh"], default="static")
+    parser.add_argument("--scenario", choices=["static", "refresh", "replay"], default="static")
     parser.add_argument("--samples", type=int, default=5)
     parser.add_argument("--pages", type=int, default=10_000)
     parser.add_argument("--cpus", type=int, nargs="+", help="logical CPU IDs for the worker")
@@ -140,15 +140,18 @@ def main():
     controlled = args.calibrate or args.baseline
     if controlled and (args.samples < 5 or args.pages != 10_000):
         parser.error("controlled runs require at least five samples and 10000 pages")
-    expected = regression.workloads(args.scenario, args.pages)
+    if args.scenario == "replay" and args.pages != 10_000:
+        parser.error("--pages applies only to HTTP jobs")
+    units = 500_000 if args.scenario == "replay" else args.pages
+    expected = regression.workloads(args.scenario, units)
     runner = runner_id(args.cpus) if controlled else None
     if args.baseline:
         with args.baseline.open(encoding="utf-8", newline="") as source:
             baseline = regression.series(csv.DictReader(source), expected, args.samples, runner)
-    binary = build()
+    binary = build("replay" if args.scenario == "replay" else "catalog")
 
     def measure_set(attempt):
-        rows = collect(binary, args.samples, args.pages, args.cpus, expected)
+        rows = collect(binary, args.samples, units, args.cpus, expected)
         if controlled:
             if runner != runner_id(args.cpus):
                 raise ValueError("runner changed during measurement")

@@ -4,6 +4,7 @@ from collections import defaultdict
 import hashlib
 import json
 import math
+from pathlib import Path
 from statistics import median, variance
 
 METRICS = ("elapsed_s", "cpu_s", "peak_bytes", "sent_bytes", "received_bytes", "persisted_bytes")
@@ -25,7 +26,16 @@ def corpus(pages, change_percent=0):
     return digest.hexdigest(), size, changed, changed_bytes
 
 
-def workloads(scenario, pages):
+def workloads(scenario, units):
+    if scenario == "replay":
+        root = Path(__file__).resolve().parents[2]
+        data = (root / "tests/fixtures/jeddah/basic-day.json").read_bytes()
+        return {("offline", "fixture"): {
+            "corpus_sha256": hashlib.sha256(data).hexdigest(), "records": 7 * units,
+            "requests": 0, "errors": 0, "decoded_bytes": len(data) * units,
+            "body_bytes": 0, "not_modified": 0, "sent_bytes": 0, "received_bytes": 0,
+        }}
+    pages = units
     if scenario == "refresh":
         methods = ("full", "conditional")
         phases = {f"refresh-{rate}": corpus(pages, rate) for rate in (0, 1, 10, 100)}
@@ -70,7 +80,8 @@ def series(rows, expected, samples, runner):
                 value = float(row[metric])
             except (KeyError, TypeError, ValueError) as error:
                 raise ValueError(f"missing or invalid {metric}") from error
-            if not math.isfinite(value) or value < 0 or (value == 0 and metric != "persisted_bytes"):
+            zero_allowed = metric == "persisted_bytes" or expected[phase, method].get(metric) == 0
+            if not math.isfinite(value) or value < 0 or (value == 0 and not zero_allowed):
                 raise ValueError(f"invalid {metric}")
             groups[phase, method, metric].append(value)
     if pending:

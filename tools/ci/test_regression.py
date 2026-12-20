@@ -62,6 +62,14 @@ class Regression(unittest.TestCase):
         with self.assertRaises(ValueError):
             regression.series(data, expected, 5, "pinned")
 
+    def test_offline_replay_requires_all_days_and_no_http(self):
+        expected = regression.workloads("replay", 10)
+        data = [{**row, "received_bytes": 0, "sent_bytes": 0} for row in rows(expected)]
+        regression.series(data, expected, 5, "pinned")
+        for field, value in [("records", 69), ("requests", 1), ("received_bytes", 1)]:
+            with self.assertRaises(ValueError):
+                regression.series([{**data[0], field: value}, *data[1:]], expected, 5, "pinned")
+
     def test_noise_band_and_single_outlier_do_not_trigger_a_retry(self):
         baseline = {**self.base, self.wall: [0.98, 0.99, 1.0, 1.01, 1.02]}
         candidate = {**self.base, self.wall: [1.07, 1.07, 1.07, 1.07, 8.0]}
