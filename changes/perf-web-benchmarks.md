@@ -1,0 +1,1 @@
+- Performance: compare seven offline HTML and JSON extraction paths with `--scenario web`, validated records and raw resource measurements.
