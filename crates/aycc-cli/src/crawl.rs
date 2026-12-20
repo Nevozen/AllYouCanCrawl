@@ -16,9 +16,15 @@ use clap::{Parser, error::ErrorKind};
 struct Args {
     /// Public HTTPS URL, without credentials
     url: String,
-    /// Read permitted HTML or plain text from a file instead of the network
+    /// Read permitted HTML, JSON or plain text instead of using the network
     #[arg(long)]
     input: Option<PathBuf>,
+    /// JSON Pointer to the object or array to extract
+    #[arg(long)]
+    items: Option<String>,
+    /// Required columns: name,price or alias=/nested/value
+    #[arg(long, value_delimiter = ',')]
+    fields: Vec<String>,
     /// CSS selector for repeated row elements
     #[arg(long, alias = "selector", conflicts_with = "row_xpath")]
     row: Option<String>,
@@ -79,6 +85,13 @@ pub fn command() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    request.projection = match web::Projection::new(args.items.as_deref(), &args.fields) {
+        Ok(fields) => fields,
+        Err(error) => {
+            eprintln!("error: {error}");
+            return ExitCode::from(2);
+        }
+    };
     request.max_bytes = args.max_bytes;
     request.max_pages = args.max_pages as usize;
     request.max_depth = args.max_depth;
@@ -95,6 +108,7 @@ pub fn command() -> ExitCode {
         }
         let media_type = match path.extension().and_then(|e| e.to_str()) {
             Some("txt") => "text/plain",
+            Some("json") => "application/json",
             _ => "text/html",
         };
         web::replay(&request, media_type, &bytes)

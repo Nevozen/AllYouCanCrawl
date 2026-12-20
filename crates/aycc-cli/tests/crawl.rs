@@ -44,6 +44,32 @@ fn crawl_help_and_bad_destinations_need_no_network() {
 }
 
 #[test]
+fn nested_json_rows_preserve_zero_and_false() {
+    let input = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/web/menu.json"
+    );
+    let output = aycc(&[
+        "https://store.example/",
+        "--input",
+        input,
+        "--items",
+        "/data/items",
+        "--fields",
+        "name,price=/offer/price,stock,available",
+    ]);
+    assert!(output.status.success(), "{output:?}");
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["requests"], 0);
+    assert_eq!(
+        report["pages"][0]["records"][0],
+        serde_json::json!({
+            "name": "Kopi Susu", "price": 18000, "stock": 0, "available": false
+        })
+    );
+}
+
+#[test]
 fn css_and_xpath_stay_aligned_with_each_product() {
     let result = aycc(&[
         "https://store.example/",

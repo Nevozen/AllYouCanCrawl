@@ -16,6 +16,16 @@ aycc crawl https://store.example/menu/ --input tests/fixtures/web/shop.html --ro
 
 The CLI parses selectors before fetching. Empty row sets, multiple nodes for a single field, missing required values, over 32 fields, over 10000 rows per page or more than 16 MiB of selected values per page are errors. Diagnostics count rows and columns starting at one, CSS columns first, then XPath.
 
+## JSON and fields
+
+```sh
+aycc crawl https://store.example/ --input tests/fixtures/web/menu.json --items /data/items --fields name,price=/offer/price,stock,available
+```
+
+In Git Bash on Windows, prefix commands containing JSON Pointers or XPath with `MSYS2_ARG_CONV_EXCL='*'` to prevent automatic path conversion. PowerShell and native Unix shells need no prefix.
+
+For an authorized documented GET endpoint, omit `--input` and supply the actual HTTPS URL. A JSON or `+json` response must contain an object or a nonempty array of up to 10000 objects, optionally at `--items` (a JSON Pointer). By default the complete selected objects are returned; request only public fields you need. `--fields` projects columns from each record, including HTML records. `alias=/path` selects a nested value relative to the row. Missing or null required values fail the batch; zero and false retain their types. Query strings are omitted from provenance, not from arbitrary extracted data.
+
 ## Link discovery
 
 ```sh
